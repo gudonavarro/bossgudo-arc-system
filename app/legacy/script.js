@@ -3205,7 +3205,16 @@ let adminCustomerList = [],
   adminCustomerState = "idle",
   adminCustomerError = "",
   adminCustomerRequest = 0,
-  cPage = 1;
+  adminCustomerSearchTimer = null,
+  cPage = 1,
+  cFilter = "all";
+const CUSTOMER_FILTERS = [
+  ["all", "All"],
+  ["with-bookings", "With bookings"],
+  ["repeat", "Repeat customers"],
+  ["no-bookings", "No bookings yet"],
+  ["inactive", "Inactive accounts"],
+];
 async function loadAdminCustomers() {
   if (adminCustomerState === "loading") return;
   adminCustomerState = "loading";
@@ -3213,6 +3222,8 @@ async function loadAdminCustomers() {
   // Only the latest request may update the page (e.g. fast page changes).
   const requestId = ++adminCustomerRequest;
   const params = new URLSearchParams({ page: String(cPage), limit: String(ADMIN_PAGE_SIZE) });
+  if (cSearch.trim()) params.set("search", cSearch.trim());
+  if (cFilter !== "all") params.set("filter", cFilter);
   try {
     const result = await bookingApiRequest(`/api/admin/customers?${params}`);
     if (requestId !== adminCustomerRequest) return;
@@ -3225,11 +3236,54 @@ async function loadAdminCustomers() {
     adminCustomerState = "error";
     adminCustomerError = error instanceof Error ? error.message : "Customer records could not be loaded.";
   }
-  if (page === "admin" && adminTab === "customers") render();
+  if (page === "admin" && adminTab === "customers") refreshCustomers();
+}
+/** Redraws the customer table and stats only, so the search box keeps focus. */
+function refreshCustomers() {
+  const host = document.getElementById("custHost");
+  const stats = document.getElementById("custStats");
+  if (!host || !stats) {
+    render();
+    return;
+  }
+  host.innerHTML = customersTableHtml();
+  stats.innerHTML = customerStatsCards();
+  const count = document.getElementById("custCount");
+  if (count) count.textContent = customerCountText();
 }
 function reloadAdminCustomers() {
   adminCustomerState = "idle";
-  render();
+  if (document.getElementById("custHost")) {
+    refreshCustomers();
+    void loadAdminCustomers();
+  } else {
+    render();
+  }
+}
+/** Searches as the admin types, after a short pause. */
+function searchCustomers(value) {
+  cSearch = value;
+  cPage = 1;
+  clearTimeout(adminCustomerSearchTimer);
+  adminCustomerSearchTimer = setTimeout(reloadAdminCustomers, 300);
+}
+function setCFilter(filter) {
+  cFilter = filter;
+  cPage = 1;
+  document.querySelectorAll("[data-customer-filter]").forEach((tab) => {
+    const active = tab.dataset.customerFilter === filter;
+    tab.classList.toggle("tab-active", active);
+    tab.setAttribute("aria-selected", String(active));
+  });
+  reloadAdminCustomers();
+}
+function customerFilterButton([value, label]) {
+  const active = cFilter === value;
+  return `<button role="tab" class="tab whitespace-nowrap ${active ? "tab-active" : ""}" aria-selected="${active}" data-customer-filter="${value}" onclick="setCFilter('${value}')">${label}</button>`;
+}
+function customerCountText() {
+  const s = adminCustomerSummary;
+  return `${s ? `${s.totalCustomers} registered customers · ` : ""}repeat customer = at least two completed purchases.`;
 }
 function setCPage(n) {
   cPage = Math.max(1, n);
@@ -3262,14 +3316,16 @@ function customersTableHtml() {
   if (adminCustomerState !== "loaded") {
     return `<div class="space-y-3 p-4" aria-busy="true"><span class="sr-only" role="status">Loading customers…</span><div class="skeleton h-10"></div><div class="skeleton h-10"></div><div class="skeleton h-10"></div></div>`;
   }
+  const narrowed = cSearch.trim() || cFilter !== "all";
+  const emptyText = narrowed ? "No customers match your search or filter." : "No customers have registered yet.";
   const rows = adminCustomerList.length
     ? adminCustomerList.map(customerRow).join("")
-    : '<tr><td colspan="6" class="py-10 text-center text-base-content/65">No customers have registered yet.</td></tr>';
+    : `<tr><td colspan="6" class="py-10 text-center text-base-content/65">${emptyText}</td></tr>`;
   return `<div class="overflow-x-auto"><table class="table table-sm data-table"><thead><tr><th>Customer</th><th>Contact</th><th>Service bookings</th><th>Visits</th><th>Completed</th><th>Type</th></tr></thead><tbody>${rows}</tbody></table></div>${pagerMarkup(adminCustomerTotal, cPage, "setCPage")}`;
 }
 function adminCustomers() {
-  const count = adminCustomerSummary ? `${adminCustomerSummary.totalCustomers} registered customers · ` : "";
-  return `${customerStatsCards()}<section class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">Customers</h2><p class="muted text-xs">${count}repeat customer = at least two completed purchases.</p></div></div><div id="custHost">${customersTableHtml()}</div></section>`;
+  const filters = CUSTOMER_FILTERS.map(customerFilterButton).join("");
+  return `<div id="custStats">${customerStatsCards()}</div><section class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">Customers</h2><p class="muted text-xs" id="custCount">${customerCountText()}</p></div></div><div class="admin-toolbar">${searchField("Search name, email or contact number…", cSearch, "searchCustomers(this.value)", "Search customers")}<div role="tablist" class="tabs tabs-box tabs-sm overflow-x-auto" aria-label="Filter customers">${filters}</div></div><div id="custHost">${customersTableHtml()}</div></section>`;
 }
 
 /* ----- package catalog ----- */
