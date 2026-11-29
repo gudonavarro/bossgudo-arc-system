@@ -2432,7 +2432,7 @@ function admin() {
     ["g", "Schedule"],
     ["calendar", "Calendar Controls", 0, "calendar-days"],
     ["g", "Catalog & Content"],
-    ["catalog", "Package Catalog", 0, "package", true], // hidden from sidebar
+    ["catalog", "Package Catalog", 0, "package"],
     ["faqs", "Assistant FAQs", 0, "message-square-text"],
     ["g", "People & Money"],
     ["customers", "Customers", 0, "users"],
