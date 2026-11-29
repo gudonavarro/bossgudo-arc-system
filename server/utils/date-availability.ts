@@ -25,6 +25,17 @@ const DATE_TAKEN_MESSAGES = Object.freeze({
 /** Two attempts cover a record being created between our update and insert. */
 const RESERVE_ATTEMPTS = 2;
 
+/** Today in the farm's time zone, as UTC midnight like stored dates. */
+function startOfBusinessToday(now = new Date()): Date {
+  const iso = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+  return new Date(`${iso}T00:00:00.000Z`);
+}
+
 /** Formats a stored UTC-midnight date as YYYY-MM-DD. */
 function toIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -172,5 +183,6 @@ export {
   releaseDate,
   reserveDate,
   setDateAvailability,
+  startOfBusinessToday,
   toIsoDate,
 };
