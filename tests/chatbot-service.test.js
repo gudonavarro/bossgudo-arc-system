@@ -5,6 +5,7 @@ const { createJiti } = require("jiti");
 const jiti = createJiti(__filename);
 const {
   FALLBACK_ANSWER,
+  FALLBACK_CONTACT,
   findBestFaqMatch,
   getChatbotResponse,
   normalizeChatMessage,
@@ -147,7 +148,17 @@ test("returns only the stored answer and FAQ id, or the specified fallback", () 
   assert.deepEqual(getChatbotResponse("How much?", [pricingFaq]), {
     matched: false,
     answer: FALLBACK_ANSWER,
+    highlight: { ...FALLBACK_CONTACT },
   });
+});
+
+test("the default reply links the farm name to the farm's Facebook page", () => {
+  const { answer, highlight } = getChatbotResponse("Something unrelated", []);
+  assert.ok(answer.includes(highlight.text), "the highlighted text is part of the reply");
+  assert.equal(highlight.text, "Boss Gudo A.R.C. Aqua Farm");
+  assert.equal(highlight.href, "https://www.facebook.com/profile.php?id=61575088857931");
+  // Matched answers never carry the fallback highlight.
+  assert.equal(getChatbotResponse("How much crayfish?", [pricingFaq]).highlight, undefined);
 });
 
 test("returns stored setup links for the supported setup-price questions", () => {

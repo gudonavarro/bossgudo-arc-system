@@ -3867,7 +3867,15 @@ async function testFaq() {
       body: JSON.stringify({ message }),
     });
     if (!result.matched) {
-      resultElement.innerHTML = `<p class="text-xs font-semibold text-base-content/65">No active FAQ matched, so the assistant gives its standard reply:</p><p class="mt-1">${safe(result.answer)}</p>`;
+      resultElement.innerHTML = '<p class="text-xs font-semibold text-base-content/65">No active FAQ matched, so the assistant gives its standard reply:</p><p class="mt-1"></p>';
+      const reply = resultElement.lastElementChild;
+      const anchor = chatHighlightLink(result.answer, result.highlight);
+      if (anchor) {
+        const at = result.answer.indexOf(result.highlight.text);
+        reply.append(result.answer.slice(0, at), anchor, result.answer.slice(at + result.highlight.text.length));
+      } else {
+        reply.textContent = result.answer;
+      }
       return;
     }
     let question = faqs.find((faq) => faq._id === result.faqId)?.question;
@@ -4176,14 +4184,49 @@ if (chatClose && chatBox) {
     if (event.key === "Escape") chatClose.click();
   });
 }
-function appendChatBubble(container, message, isUser = false, link = null) {
+/**
+ * A highlight from the assistant: part of the answer shown as a bold link
+ * to an outside page (for example the farm's Facebook page in the default
+ * reply). Only https links to text that is really in the answer are used.
+ */
+function chatHighlightLink(message, highlight) {
+  if (
+    !highlight ||
+    typeof highlight.text !== "string" ||
+    !highlight.text ||
+    typeof highlight.href !== "string" ||
+    !message.includes(highlight.text)
+  ) {
+    return null;
+  }
+  try {
+    const url = new URL(highlight.href);
+    if (url.protocol !== "https:") return null;
+    const anchor = document.createElement("a");
+    anchor.href = url.href;
+    anchor.target = "_blank";
+    anchor.rel = "noopener noreferrer";
+    anchor.className = "font-semibold text-primary underline underline-offset-2 hover:no-underline";
+    anchor.textContent = highlight.text;
+    return anchor;
+  } catch {
+    return null;
+  }
+}
+function appendChatBubble(container, message, isUser = false, link = null, highlight = null) {
   const row = document.createElement("div");
   row.className = isUser ? "chat chat-end" : "chat chat-start";
   const bubble = document.createElement("div");
   bubble.className = isUser
     ? "chat-bubble chat-bubble-primary text-sm whitespace-pre-line"
     : "chat-bubble bg-base-100 text-base-content text-sm whitespace-pre-line";
-  bubble.textContent = message;
+  const anchor = isUser ? null : chatHighlightLink(message, highlight);
+  if (anchor) {
+    const at = message.indexOf(highlight.text);
+    bubble.append(message.slice(0, at), anchor, message.slice(at + highlight.text.length));
+  } else {
+    bubble.textContent = message;
+  }
   row.append(bubble);
   if (!isUser && link) {
     const safeLink =
@@ -4237,7 +4280,7 @@ if (chatForm) {
       ) {
         throw new Error("Chatbot request failed.");
       }
-      appendChatBubble(body, result.answer, false, result.link);
+      appendChatBubble(body, result.answer, false, result.link, result.highlight);
     } catch (error) {
       const errorName = error instanceof Error ? error.name : "UnknownError";
       console.error("ARC Assistant request failed:", errorName);

@@ -1,6 +1,15 @@
 const FALLBACK_ANSWER =
   "Sorry, I couldn't find an exact answer to your question. You may try rephrasing your inquiry or contact Boss Gudo A.R.C. Aqua Farm directly for further assistance.";
 const MINIMUM_MATCH_SCORE = 25;
+/**
+ * In the fallback reply, the farm name links to the farm's Facebook page
+ * (the same page as FARM.facebook in app/utils/site.ts). The chat window
+ * highlights this text inside the answer and opens the link in a new tab.
+ */
+const FALLBACK_CONTACT = Object.freeze({
+  text: "Boss Gudo A.R.C. Aqua Farm",
+  href: "https://www.facebook.com/profile.php?id=61575088857931",
+});
 
 const GENERIC_WORDS = new Set([
   "a",
@@ -194,7 +203,11 @@ export function findBestFaqMatch(message, faqs) {
 export function getChatbotResponse(message, faqs) {
   const matchedFaq = findBestFaqMatch(message, faqs);
   if (!matchedFaq || typeof matchedFaq.answer !== "string") {
-    return { matched: false, answer: FALLBACK_ANSWER };
+    return {
+      matched: false,
+      answer: FALLBACK_ANSWER,
+      highlight: { ...FALLBACK_CONTACT },
+    };
   }
   const response = {
     matched: true,
@@ -214,4 +227,4 @@ export function getChatbotResponse(message, faqs) {
   return response;
 }
 
-export { FALLBACK_ANSWER, MINIMUM_MATCH_SCORE };
+export { FALLBACK_ANSWER, FALLBACK_CONTACT, MINIMUM_MATCH_SCORE };

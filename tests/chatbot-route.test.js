@@ -146,6 +146,10 @@ test("returns the prescribed fallback without exposing FAQ data", async () => {
     matched: false,
     answer:
       "Sorry, I couldn't find an exact answer to your question. You may try rephrasing your inquiry or contact Boss Gudo A.R.C. Aqua Farm directly for further assistance.",
+    highlight: {
+      text: "Boss Gudo A.R.C. Aqua Farm",
+      href: "https://www.facebook.com/profile.php?id=61575088857931",
+    },
   });
 });
 
