@@ -65,8 +65,8 @@ function changeEmail() {
       <span class="mb-4 grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
         <AppIcon :name="step === 'request' ? 'mail' : 'shield-check'" />
       </span>
-      <h1 class="text-2xl font-semibold tracking-tight">Forgot password</h1>
-      <p class="mt-1 text-sm text-base-content/65">
+      <h1 class="text-3xl font-semibold tracking-tight">Forgot password</h1>
+      <p class="mt-2 text-base text-base-content/65">
         {{ step === "request" ? "Enter your account email to receive a password reset verification code." : "Enter the 6-digit code sent to your email address." }}
       </p>
     </div>
@@ -79,7 +79,7 @@ function changeEmail() {
 
     <form v-if="step === 'request'" class="space-y-4" @submit.prevent="requestCode">
       <div>
-        <label for="email" class="mb-1.5 block text-sm font-medium">Email address</label>
+        <label for="email" class="mb-1.5 block text-base font-medium">Email address</label>
         <div class="input w-full">
           <AppIcon name="mail" size="size-4 text-base-content/40" />
           <input id="email" v-model="email" class="grow" type="email" autocomplete="email" placeholder="name@example.com" required>
@@ -92,11 +92,11 @@ function changeEmail() {
     </form>
     <form v-else class="space-y-4" @submit.prevent="verifyCode">
       <div>
-        <label for="verification-email" class="mb-1.5 block text-sm font-medium">Email address</label>
+        <label for="verification-email" class="mb-1.5 block text-base font-medium">Email address</label>
         <input id="verification-email" :value="email" class="input w-full bg-base-200" type="email" readonly>
       </div>
       <div>
-        <label for="verification-code" class="mb-1.5 block text-sm font-medium">6-digit code</label>
+        <label for="verification-code" class="mb-1.5 block text-base font-medium">6-digit code</label>
         <input
           id="verification-code"
           v-model="code"
@@ -136,7 +136,7 @@ function changeEmail() {
       <span>{{ feedback }}</span>
     </output>
 
-    <p class="mt-6 border-t border-base-300 pt-5 text-center text-sm text-base-content/70">
+    <p class="mt-6 border-t border-base-300 pt-5 text-center text-base text-base-content/70">
       Remember your password?
       <NuxtLink to="/customer-login" class="link link-primary font-semibold">Log in</NuxtLink>
     </p>

@@ -62,13 +62,13 @@ async function submit() {
         <AppIcon name="shield-check" size="size-3" />
         Admin
       </span>
-      <h1 class="text-2xl font-semibold tracking-tight">Admin login</h1>
-      <p class="mt-1 text-sm text-base-content/65">Sign in with your administrator account.</p>
+      <h1 class="text-3xl font-semibold tracking-tight">Admin login</h1>
+      <p class="mt-2 text-base text-base-content/65">Sign in with your administrator account.</p>
     </div>
 
     <form class="space-y-4" novalidate @submit.prevent="submit">
       <div>
-        <label for="admin-email" class="mb-1.5 block text-sm font-medium">Email address</label>
+        <label for="admin-email" class="mb-1.5 block text-base font-medium">Email address</label>
         <div class="input w-full">
           <AppIcon name="mail" size="size-4 text-base-content/40" />
           <input id="admin-email" v-model="email" class="grow" type="email" autocomplete="username" placeholder="name@example.com" required :disabled="pending" @blur="email = normalizeLoginEmail(email)" @input="errorMessage = ''">
@@ -76,7 +76,7 @@ async function submit() {
       </div>
 
       <div>
-        <label for="admin-password" class="mb-1.5 block text-sm font-medium">Password</label>
+        <label for="admin-password" class="mb-1.5 block text-base font-medium">Password</label>
         <PasswordInput
           id="admin-password"
           v-model="password"
@@ -99,7 +99,7 @@ async function submit() {
       </button>
     </form>
 
-    <p class="mt-6 border-t border-base-300 pt-5 text-center text-sm">
+    <p class="mt-6 border-t border-base-300 pt-5 text-center text-base">
       <NuxtLink to="/" class="link link-hover inline-flex items-center gap-1 text-base-content/70">
         <AppIcon name="arrow-left" size="size-4" />
         Return to the main website

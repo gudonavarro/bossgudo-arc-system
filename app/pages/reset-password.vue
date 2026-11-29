@@ -42,8 +42,8 @@ async function submit() {
       <span class="mb-4 grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
         <AppIcon name="lock" />
       </span>
-      <h1 class="text-2xl font-semibold tracking-tight">Reset password</h1>
-      <p class="mt-1 text-sm text-base-content/65">Choose a new password for your account. Use at least 8 characters with uppercase, lowercase, a number, and a symbol.</p>
+      <h1 class="text-3xl font-semibold tracking-tight">Reset password</h1>
+      <p class="mt-2 text-base text-base-content/65">Choose a new password for your account. Use at least 8 characters with uppercase, lowercase, a number, and a symbol.</p>
     </div>
 
     <ul class="steps mb-6 w-full text-xs" aria-label="Password reset progress">
@@ -54,11 +54,11 @@ async function submit() {
 
     <form class="space-y-4" :aria-busy="submitting" @submit.prevent="submit">
       <div>
-        <label for="password" class="mb-1.5 block text-sm font-medium">New password</label>
+        <label for="password" class="mb-1.5 block text-base font-medium">New password</label>
         <PasswordInput id="password" v-model="password" autocomplete="new-password" minlength="8" required :disabled="completed" />
       </div>
       <div>
-        <label for="confirmPassword" class="mb-1.5 block text-sm font-medium">Confirm password</label>
+        <label for="confirmPassword" class="mb-1.5 block text-base font-medium">Confirm password</label>
         <PasswordInput id="confirmPassword" v-model="confirmPassword" toggle-label="confirm password" autocomplete="new-password" minlength="8" required :disabled="completed" />
       </div>
       <button class="btn btn-primary w-full" type="submit" :disabled="submitting || completed">
@@ -76,7 +76,7 @@ async function submit() {
       </output>
     </form>
 
-    <p class="mt-6 border-t border-base-300 pt-5 text-center text-sm">
+    <p class="mt-6 border-t border-base-300 pt-5 text-center text-base">
       <NuxtLink to="/customer-login" class="link link-primary font-semibold">{{ completed ? "Login" : "Back to Customer Login" }}</NuxtLink>
     </p>
   </AuthLayout>

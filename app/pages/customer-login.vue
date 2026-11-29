@@ -66,13 +66,13 @@ async function submit() {
 <template>
   <AuthLayout with-header even-columns :show-photo="false" label="Customer login form">
     <div class="mb-6">
-      <h1 class="text-2xl font-semibold tracking-tight">Login</h1>
-      <p class="mt-1 text-sm text-base-content/65">Log in to book services and track your bookings.</p>
+      <h1 class="text-3xl font-semibold tracking-tight">Login</h1>
+      <p class="mt-2 text-base text-base-content/65">Log in to book services and track your bookings.</p>
     </div>
 
     <form class="space-y-4" novalidate @submit.prevent="submit">
       <div>
-        <label for="email" class="mb-1.5 block text-sm font-medium">Email address</label>
+        <label for="email" class="mb-1.5 block text-base font-medium">Email address</label>
         <div class="input w-full">
           <AppIcon name="mail" size="size-4 text-base-content/40" />
           <input id="email" v-model="email" class="grow" type="email" autocomplete="email" placeholder="name@example.com" required :disabled="pending" @blur="email = normalizeLoginEmail(email)" @input="errorMessage = ''">
@@ -81,8 +81,8 @@ async function submit() {
 
       <div>
         <div class="mb-1.5 flex items-center justify-between gap-2">
-          <label for="password" class="block text-sm font-medium">Password</label>
-          <NuxtLink to="/forgot-password" class="link link-primary text-sm">Forgot password?</NuxtLink>
+          <label for="password" class="block text-base font-medium">Password</label>
+          <NuxtLink to="/forgot-password" class="link link-primary text-base">Forgot password?</NuxtLink>
         </div>
         <PasswordInput
           id="password"
@@ -106,7 +106,7 @@ async function submit() {
       </button>
     </form>
 
-    <p class="mt-6 border-t border-base-300 pt-5 text-center text-sm text-base-content/70">
+    <p class="mt-6 border-t border-base-300 pt-5 text-center text-base text-base-content/70">
       Need an account?
       <NuxtLink :to="registerTarget" class="link link-primary font-semibold">Create Account</NuxtLink>
     </p>

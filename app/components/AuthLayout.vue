@@ -88,7 +88,7 @@ withDefaults(
     </section>
 
     <section class="flex items-center justify-center px-4 py-10 sm:px-8" :aria-label="label">
-      <div class="w-full max-w-md">
+      <div class="w-full max-w-lg">
         <NuxtLink to="/" class="mb-8 flex items-center justify-center gap-3 lg:hidden">
           <img src="/images/boss-gudo-logo.png" alt="" class="size-11 rounded-full" width="44" height="44">
           <span class="leading-tight">
@@ -96,7 +96,7 @@ withDefaults(
             <span class="block text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-primary">A.R.C. Aqua Farm</span>
           </span>
         </NuxtLink>
-        <div class="rounded-box border border-base-300 bg-base-100 p-6 shadow-sm sm:p-8">
+        <div class="rounded-box border border-base-300 bg-base-100 p-6 shadow-sm sm:p-10">
           <slot />
         </div>
         <slot name="after" />
