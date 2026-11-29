@@ -3,6 +3,7 @@
  *
  * Two themes share the brand colours: "bossgudo" for the customer website
  * and "bossgudo-admin" (tighter radii) for the admin dashboard.
+ * The palette and its rules are documented in docs/color-palette.md.
  */
 @import "tailwindcss";
 
@@ -13,32 +14,58 @@
   themes: false;
 }
 
+/*
+ * Brand palette. Change a colour here and both themes pick it up.
+ * Components should use the theme tokens (bg-primary, text-base-content, ...)
+ * rather than these variables directly.
+ */
+:root {
+  /* Greens */
+  --brand-green: #2e6a43; /* primary */
+  --brand-green-dark: #1f4d31; /* secondary */
+  --brand-forest: #1e2b23; /* dark surfaces */
+  /* Red Claw red */
+  --brand-red: #b3322a; /* accent */
+  --brand-red-soft: #e8a39d; /* accent text on dark surfaces */
+  /* Neutrals */
+  --brand-white: #ffffff; /* surfaces and text on colour */
+  --brand-mist: #f4f6f1; /* page background */
+  --brand-line: #e2e8de; /* borders and dividers */
+  --brand-ink: #1b2a20; /* body text */
+  --brand-ink-light: #eef2ec; /* text on dark surfaces */
+  /* Status */
+  --brand-success: #2f7d4c;
+  --brand-warning: #9a6614;
+  --brand-error: #b42318;
+  --brand-info: #2d6a99;
+}
+
 /* Customer website: welcoming, rounded, generous spacing. */
 @plugin "daisyui/theme" {
   name: "bossgudo";
   default: true;
   prefersdark: false;
   color-scheme: light;
-  --color-base-100: #ffffff;
-  --color-base-200: #f4f6f1;
-  --color-base-300: #e2e8de;
-  --color-base-content: #1b2a20;
-  --color-primary: #2e6a43;
-  --color-primary-content: #ffffff;
-  --color-secondary: #b3322a;
-  --color-secondary-content: #ffffff;
-  --color-accent: #2b7a80;
-  --color-accent-content: #ffffff;
-  --color-neutral: #1e2b23;
-  --color-neutral-content: #eef2ec;
-  --color-info: #2d6a99;
-  --color-info-content: #ffffff;
-  --color-success: #2f7d4c;
-  --color-success-content: #ffffff;
-  --color-warning: #b7791f;
-  --color-warning-content: #ffffff;
-  --color-error: #b42318;
-  --color-error-content: #ffffff;
+  --color-base-100: var(--brand-white);
+  --color-base-200: var(--brand-mist);
+  --color-base-300: var(--brand-line);
+  --color-base-content: var(--brand-ink);
+  --color-primary: var(--brand-green);
+  --color-primary-content: var(--brand-white);
+  --color-secondary: var(--brand-green-dark);
+  --color-secondary-content: var(--brand-white);
+  --color-accent: var(--brand-red);
+  --color-accent-content: var(--brand-white);
+  --color-neutral: var(--brand-forest);
+  --color-neutral-content: var(--brand-ink-light);
+  --color-info: var(--brand-info);
+  --color-info-content: var(--brand-white);
+  --color-success: var(--brand-success);
+  --color-success-content: var(--brand-white);
+  --color-warning: var(--brand-warning);
+  --color-warning-content: var(--brand-white);
+  --color-error: var(--brand-error);
+  --color-error-content: var(--brand-white);
   --radius-selector: 2rem;
   --radius-field: 0.6rem;
   --radius-box: 1rem;
@@ -55,26 +82,26 @@
   default: false;
   prefersdark: false;
   color-scheme: light;
-  --color-base-100: #ffffff;
-  --color-base-200: #f3f5f4;
-  --color-base-300: #dfe5e1;
-  --color-base-content: #18241d;
-  --color-primary: #2e6a43;
-  --color-primary-content: #ffffff;
-  --color-secondary: #b3322a;
-  --color-secondary-content: #ffffff;
-  --color-accent: #2b7a80;
-  --color-accent-content: #ffffff;
-  --color-neutral: #17221b;
-  --color-neutral-content: #e6ece8;
-  --color-info: #2d6a99;
-  --color-info-content: #ffffff;
-  --color-success: #2f7d4c;
-  --color-success-content: #ffffff;
-  --color-warning: #b7791f;
-  --color-warning-content: #ffffff;
-  --color-error: #b42318;
-  --color-error-content: #ffffff;
+  --color-base-100: var(--brand-white);
+  --color-base-200: var(--brand-mist);
+  --color-base-300: var(--brand-line);
+  --color-base-content: var(--brand-ink);
+  --color-primary: var(--brand-green);
+  --color-primary-content: var(--brand-white);
+  --color-secondary: var(--brand-green-dark);
+  --color-secondary-content: var(--brand-white);
+  --color-accent: var(--brand-red);
+  --color-accent-content: var(--brand-white);
+  --color-neutral: var(--brand-forest);
+  --color-neutral-content: var(--brand-ink-light);
+  --color-info: var(--brand-info);
+  --color-info-content: var(--brand-white);
+  --color-success: var(--brand-success);
+  --color-success-content: var(--brand-white);
+  --color-warning: var(--brand-warning);
+  --color-warning-content: var(--brand-white);
+  --color-error: var(--brand-error);
+  --color-error-content: var(--brand-white);
   --radius-selector: 0.375rem;
   --radius-field: 0.375rem;
   --radius-box: 0.625rem;
@@ -89,7 +116,8 @@
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", sans-serif;
   --font-display: "Fraunces", Georgia, "Times New Roman", serif;
-  --color-earth: #4a2f22;
+  /* Accent text on dark surfaces, e.g. text-accent-soft. */
+  --color-accent-soft: var(--brand-red-soft);
 }
 
 @layer base {
