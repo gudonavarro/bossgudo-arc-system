@@ -2463,7 +2463,13 @@ function admin() {
     sales: "Verified payments and amounts still to collect.",
   };
   const cur = tabs.find((t) => t[0] === adminTab) || ["", "Dashboard"];
-  const tabMarkup = tabs.map(adminTabMarkup).join("");
+  // Sections left out of the sidebar for now. They still work and can be
+  // opened from the dashboard (e.g. "Review request" on a special-date visit).
+  const hiddenTabs = new Set(["special"]);
+  const tabMarkup = tabs
+    .filter((tab) => !hiddenTabs.has(tab[0]))
+    .map(adminTabMarkup)
+    .join("");
   const content =
     (ADMIN_DATA_TABS.has(adminTab) && adminDataStatusPanel()) || views[adminTab]();
   return `<div class="drawer lg:drawer-open"><input id="adminDrawer" type="checkbox" class="drawer-toggle" aria-label="Toggle admin navigation"><div class="drawer-content min-w-0 bg-base-200"><div class="mx-auto w-full max-w-360 px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pt-7">${crumbs(["Admin", cur[1]])}<div class="mt-1 mb-6 flex flex-wrap items-end justify-between gap-3"><div><h1 class="admin-title">${cur[1]}</h1><p class="muted mt-1 text-sm">${descriptions[adminTab] || ""}</p></div><button class="btn btn-sm" onclick="reloadAdminData();adminPackagesState='idle';render()" ${adminDataState === "loading" ? "disabled" : ""}>${icon("refresh-cw")}Refresh</button></div>${content}</div></div><div class="drawer-side z-50 lg:sticky lg:top-16 lg:z-auto lg:h-[calc(100dvh-4rem)]"><label for="adminDrawer" aria-label="Close admin navigation" class="drawer-overlay"></label><aside class="flex min-h-full w-72 flex-col border-r border-base-300 bg-base-100 lg:min-h-0 lg:h-full lg:w-64"><div class="flex h-16 items-center justify-between border-b border-base-300 px-4 lg:hidden"><span class="font-semibold">Admin menu</span><label for="adminDrawer" class="btn btn-ghost btn-sm btn-square" aria-label="Close admin navigation">${icon("x", "size-5")}</label></div><nav aria-label="Admin sections" class="flex-1 overflow-y-auto"><ul class="menu w-full gap-0.5 p-3">${tabMarkup}</ul></nav></aside></div></div>`;
