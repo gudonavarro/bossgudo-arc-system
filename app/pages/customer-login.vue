@@ -106,7 +106,7 @@ async function submit() {
       </button>
     </form>
 
-    <p class="mt-6 border-t border-base-300 pt-5 text-center text-base text-base-content/70">
+    <p class="mt-6 border-t border-base-300 pt-5 text-center text-base text-base-content/75">
       Need an account?
       <NuxtLink :to="registerTarget" class="link link-primary font-semibold">Create Account</NuxtLink>
     </p>

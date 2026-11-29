@@ -30,7 +30,7 @@ const logoutTarget = computed(() => ({
         <img src="/images/boss-gudo-logo.png" alt="" class="size-9 rounded-full" width="36" height="36">
         <span class="hidden leading-tight sm:block">
           <span class="block text-sm font-bold tracking-tight">BOSSGUDO</span>
-          <span class="block text-[0.65rem] font-semibold tracking-[0.16em] text-base-content/55 uppercase">A.R.C. Aqua Farm</span>
+          <span class="block text-[0.65rem] font-semibold tracking-[0.16em] text-base-content/65 uppercase">A.R.C. Aqua Farm</span>
         </span>
       </NuxtLink>
       <span class="badge badge-neutral badge-sm gap-1">

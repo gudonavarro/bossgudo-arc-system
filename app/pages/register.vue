@@ -150,7 +150,7 @@ function clearFieldError(field: RegistrationField) {
       </button>
     </form>
 
-    <p class="mt-6 border-t border-base-300 pt-5 text-center text-base text-base-content/70">
+    <p class="mt-6 border-t border-base-300 pt-5 text-center text-base text-base-content/75">
       Already have an account?
       <NuxtLink :to="loginTarget" class="link link-primary font-semibold">Log in</NuxtLink>
     </p>

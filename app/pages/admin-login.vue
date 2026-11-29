@@ -100,7 +100,7 @@ async function submit() {
     </form>
 
     <p class="mt-6 border-t border-base-300 pt-5 text-center text-base">
-      <NuxtLink to="/" class="link link-hover inline-flex items-center gap-1 text-base-content/70">
+      <NuxtLink to="/" class="link link-hover inline-flex items-center gap-1 text-base-content/75">
         <AppIcon name="arrow-left" size="size-4" />
         Return to the main website
       </NuxtLink>

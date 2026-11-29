@@ -57,9 +57,9 @@ withDefaults(
       <div
         class="absolute inset-0"
         :class="{
-          'bg-[radial-gradient(circle_at_20%_20%,rgba(46,106,67,0.45),transparent_55%)]': variant === 'admin',
-          'bg-[radial-gradient(circle_at_20%_20%,rgba(255,255,255,0.18),transparent_55%)]': variant === 'customer' && !showPhoto,
-          'bg-[#10261a]/80': variant === 'customer' && showPhoto,
+          'bg-[radial-gradient(circle_at_20%_20%,color-mix(in_oklab,var(--color-primary)_45%,transparent),transparent_55%)]': variant === 'admin',
+          'bg-[radial-gradient(circle_at_20%_20%,color-mix(in_oklab,var(--color-primary-content)_18%,transparent),transparent_55%)]': variant === 'customer' && !showPhoto,
+          'bg-neutral/80': variant === 'customer' && showPhoto,
         }"
       />
       <div class="relative z-10 flex w-full flex-col justify-between p-12 text-white xl:p-16">
@@ -67,13 +67,13 @@ withDefaults(
           <img src="/images/boss-gudo-logo.png" alt="" class="size-12 rounded-full bg-white p-0.5" width="48" height="48">
           <span class="leading-tight">
             <span class="block font-display text-xl font-semibold">BOSSGUDO</span>
-            <span class="block text-xs font-semibold uppercase tracking-[0.18em] text-white/70">A.R.C. Aqua Farm</span>
+            <span class="block text-xs font-semibold uppercase tracking-[0.18em] text-white/90">A.R.C. Aqua Farm</span>
           </span>
         </NuxtLink>
         <div class="max-w-lg">
-          <p class="text-sm font-semibold uppercase tracking-[0.16em] text-white/70">{{ eyebrow }}</p>
+          <p class="text-sm font-semibold uppercase tracking-[0.16em] text-white/90">{{ eyebrow }}</p>
           <p class="mt-3 font-display text-4xl leading-tight font-semibold text-white xl:text-5xl">{{ heading }}</p>
-          <p class="mt-5 text-base leading-relaxed text-white/80">{{ copy }}</p>
+          <p class="mt-5 text-base leading-relaxed text-white/90">{{ copy }}</p>
           <ul v-if="benefits.length" class="mt-8 space-y-3" aria-label="Highlights">
             <li v-for="benefit in benefits" :key="benefit" class="flex items-center gap-3 text-white/90">
               <span class="grid size-7 place-items-center rounded-full bg-white/15">
@@ -83,7 +83,7 @@ withDefaults(
             </li>
           </ul>
         </div>
-        <p class="text-xs text-white/50">&copy; BOSSGUDO A.R.C. AQUA FARM</p>
+        <p class="text-xs text-white/90">&copy; BOSSGUDO A.R.C. AQUA FARM</p>
       </div>
     </section>
 

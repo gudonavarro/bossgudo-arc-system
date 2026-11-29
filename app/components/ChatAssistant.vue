@@ -25,14 +25,14 @@
     >
       <div class="flex h-full max-h-[min(36rem,calc(100dvh-1.5rem))] flex-col">
         <header class="flex items-center gap-3 bg-primary px-4 py-3 text-primary-content">
-          <span class="grid size-9 place-items-center rounded-full bg-white/15">
+          <span class="grid size-9 place-items-center rounded-full bg-primary-content/15">
             <AppIcon name="message-square-text" />
           </span>
           <div class="min-w-0 flex-1">
             <h2 id="chatTitle" class="text-sm font-semibold">ARC Inquiry Assistant</h2>
-            <p class="text-xs text-primary-content/75">Answers from the farm FAQs</p>
+            <p class="text-xs text-primary-content/90">Answers from the farm FAQs</p>
           </div>
-          <button id="chatClose" class="btn btn-square btn-ghost btn-sm text-primary-content hover:bg-white/15" type="button" aria-label="Close assistant">
+          <button id="chatClose" class="btn btn-square btn-ghost btn-sm text-primary-content hover:bg-primary-content/15" type="button" aria-label="Close assistant">
             <AppIcon name="x" />
           </button>
         </header>

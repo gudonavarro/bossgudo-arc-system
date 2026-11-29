@@ -58,7 +58,7 @@ onMounted(() => cancelButton.value?.focus());
         <AppIcon name="log-out" size="size-6" />
       </span>
       <h1 id="logout-title" class="mt-4 text-xl font-semibold">Confirm logout</h1>
-      <p id="logout-message" class="mt-2 text-sm text-base-content/70">Are you sure you want to log out of your account?</p>
+      <p id="logout-message" class="mt-2 text-sm text-base-content/75">Are you sure you want to log out of your account?</p>
       <output v-if="errorMessage" class="alert alert-error alert-soft mt-4 text-sm" role="alert" aria-live="assertive">
         <AppIcon name="circle-alert" size="size-4" />
         <span>{{ errorMessage }}</span>

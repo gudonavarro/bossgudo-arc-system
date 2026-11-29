@@ -11,8 +11,8 @@ const year = new Date().getFullYear();
         <NuxtLink to="/" class="flex items-center gap-3">
           <img src="/images/boss-gudo-logo.png" alt="" class="size-12 rounded-full bg-white p-0.5" width="48" height="48">
           <span class="leading-tight">
-            <span class="block font-display text-xl font-semibold text-white">BOSSGUDO</span>
-            <span class="block text-xs font-semibold uppercase tracking-[0.18em] text-neutral-content/70">A.R.C. Aqua Farm</span>
+            <span class="block font-display text-xl font-semibold text-neutral-content">BOSSGUDO</span>
+            <span class="block text-xs font-semibold uppercase tracking-[0.18em] text-neutral-content/75">A.R.C. Aqua Farm</span>
           </span>
         </NuxtLink>
         <p class="mt-4 text-sm leading-relaxed text-neutral-content/75">
@@ -33,7 +33,7 @@ const year = new Date().getFullYear();
         <h2 class="footer-title mb-1 text-xs font-semibold tracking-[0.14em] text-neutral-content/90 opacity-100">Visit or call</h2>
         <a :href="MAPS_URL" target="_blank" rel="noopener noreferrer" class="link link-hover flex max-w-xs gap-2">
           <AppIcon name="map-pin" size="size-4 mt-0.5" />
-          <span>{{ FARM.address }}<br><span class="text-neutral-content/60">{{ FARM.landmark }}</span></span>
+          <span>{{ FARM.address }}<br><span class="text-neutral-content/75">{{ FARM.landmark }}</span></span>
         </a>
         <a :href="FARM.phoneHref" class="link link-hover flex items-center gap-2">
           <AppIcon name="phone" size="size-4" />
@@ -48,7 +48,7 @@ const year = new Date().getFullYear();
             :href="FARM.facebook"
             target="_blank"
             rel="noopener noreferrer"
-            class="btn btn-circle btn-ghost border-neutral-content/20 text-neutral-content hover:bg-white/10"
+            class="btn btn-circle btn-ghost border-neutral-content/20 text-neutral-content hover:bg-neutral-content/10"
             aria-label="Visit our Facebook page"
             title="Facebook"
           >
@@ -60,7 +60,7 @@ const year = new Date().getFullYear();
             :href="FARM.tiktok"
             target="_blank"
             rel="noopener noreferrer"
-            class="btn btn-circle btn-ghost border-neutral-content/20 text-neutral-content hover:bg-white/10"
+            class="btn btn-circle btn-ghost border-neutral-content/20 text-neutral-content hover:bg-neutral-content/10"
             aria-label="Visit our TikTok page"
             title="TikTok"
           >
@@ -71,8 +71,8 @@ const year = new Date().getFullYear();
         </div>
       </div>
     </div>
-    <div class="border-t border-white/10">
-      <div class="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-xs text-neutral-content/60 sm:px-6 lg:px-8">
+    <div class="border-t border-neutral-content/10">
+      <div class="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-xs text-neutral-content/75 sm:px-6 lg:px-8">
         <p>&copy; <span id="footerYear">{{ year }}</span> BOSSGUDO A.R.C. AQUA FARM. All rights reserved.</p>
         <p>
           Photos from Wikimedia Commons:

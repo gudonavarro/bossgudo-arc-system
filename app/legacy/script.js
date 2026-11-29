@@ -100,7 +100,7 @@ function toast(msg) {
 function openModal(title, sub, body, foot, wide) {
   const host = document.getElementById("modalHost");
   const subtitle = sub
-    ? `<p class="text-xs font-medium text-base-content/60">${sub}</p>`
+    ? `<p class="text-xs font-medium text-base-content/65">${sub}</p>`
     : "";
   const footer = foot
     ? `<div class="modal-foot">${foot}</div>`
@@ -943,7 +943,7 @@ function tracker(b, s) {
 function timelineHtml(b, showNew) {
   const t = (b.timeline || []).slice().reverse();
   const items = t.map((e) => {
-    const newTag = showNew && !e.seen ? '<span class="badge badge-secondary badge-xs ml-2">NEW</span>' : "";
+    const newTag = showNew && !e.seen ? '<span class="badge badge-accent badge-xs ml-2">NEW</span>' : "";
     return `<li><p>${safe(e.text)}${newTag}</p><time>${safe(e.at)}</time></li>`;
   }).join("");
   return items ? `<ul class="updates">${items}</ul>` : '<p class="muted text-sm">No updates yet.</p>';
@@ -1021,7 +1021,7 @@ function icon(name, cls = "size-4") {
 }
 function crumbs(trail) {
   const items = trail.map((item) => `<li>${safe(item)}</li>`).join("");
-  return `<nav class="breadcrumbs py-0 text-sm text-base-content/60" aria-label="Breadcrumb"><ul>${items}</ul></nav>`;
+  return `<nav class="breadcrumbs py-0 text-sm text-base-content/65" aria-label="Breadcrumb"><ul>${items}</ul></nav>`;
 }
 function pageHead(trail, title, sub = "", actions = "") {
   const subtitle = sub ? `<p class="page-sub">${sub}</p>` : "";
@@ -1036,7 +1036,7 @@ function cleanInclusion(text) {
 }
 function inclusionList(x) {
   const items = (x.inclusions || [])
-    .map((item) => `<li>${icon("gift", "size-4 text-secondary")}<span>${safe(cleanInclusion(item))}</span></li>`)
+    .map((item) => `<li>${icon("gift", "size-4 text-accent")}<span>${safe(cleanInclusion(item))}</span></li>`)
     .join("");
   return items ? `<ul class="freebie" aria-label="Included with this package">${items}</ul>` : "";
 }
@@ -1269,7 +1269,7 @@ let lightboxTrigger = null;
 function lightboxDialog() {
   let box = document.getElementById("photoLightbox");
   if (box) return box;
-  const button = "lightbox-btn btn btn-circle border-0 bg-white/10 text-white shadow-none hover:bg-white/20";
+  const button = "lightbox-btn btn btn-circle border-0 bg-neutral-content/10 text-neutral-content shadow-none hover:bg-neutral-content/20";
   box = document.createElement("dialog");
   box.id = "photoLightbox";
   box.className = "lightbox";
@@ -1417,7 +1417,7 @@ function about() {
     ["calendar-days", "Date", "February 26, 2026"],
     ["map-pin", "Venue", "City of San Fernando, Pampanga"],
   ]
-    .map(([name, label, value]) => `<li class="flex gap-3">${icon(name, "size-5 mt-0.5 shrink-0 text-primary")}<div><p class="text-xs text-base-content/60">${label}</p><p class="font-medium">${value}</p></div></li>`)
+    .map(([name, label, value]) => `<li class="flex gap-3">${icon(name, "size-5 mt-0.5 shrink-0 text-primary")}<div><p class="text-xs text-base-content/65">${label}</p><p class="font-medium">${value}</p></div></li>`)
     .join("");
   const organizationSection = `<section class="mt-14 sm:mt-16" aria-labelledby="about-organization-title">${aboutHeading("about-organization-title", "Organization – Member", "Crayfish Organization of the Philippines")}<div class="mt-6 grid items-start gap-6 lg:grid-cols-3">${aboutPhoto({ src: "/images/bossgudo-arc-organization-member.png", alt: "Members gathered at the Crayfish Organization of the Philippines, Inc. (COPI) Region 3 General Assembly", width: 1906, height: 1057, title: "COPI – Region 3 General Assembly · February 26, 2026", className: "lg:col-span-2" })}<div class="tile sm:p-7"><span class="icon-chip">${icon("badge-check", "size-5")}</span><h3 class="mt-4 text-lg">Organization member</h3><p class="muted mt-2 text-sm leading-relaxed">BOSSGUDO A.R.C. AQUA FARM is a member of the Crayfish Organization of the Philippines, Inc. (COPI).</p><ul class="mt-5 space-y-4 border-t border-base-300 pt-5">${assemblyDetails}</ul></div></div></section>`;
   return `${pageHead(["Home", "About"], "About BOSSGUDO A.R.C. AQUA FARM", "Australian Redclaw Crayfish farming in General Trias, Cavite, Philippines.")}${overview}${objectivesSection}${originSection}${seminarSection}${communitySection}${organizationSection}<h2 class="section-title mt-14 sm:mt-16">What the farm offers</h2><div class="mt-6 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">${offerMarkup}</div><div class="mt-14 flex sm:mt-16 flex-wrap items-end justify-between gap-4"><div><h2 class="section-title">What you can ask about</h2><p class="muted mt-2">Use the assistant for predefined FAQs or contact the owner for special requests.</p></div><button class="btn btn-outline btn-primary" onclick="document.getElementById('chatLaunch')?.click()">${icon("message-circle")}Ask the ARC Assistant</button></div><div class="mt-5 grid gap-4 md:grid-cols-3">${askMarkup}</div>`;
@@ -1758,7 +1758,7 @@ function adminCalendar() {
   return `${sampleDataNotice("Closing or reopening dates here only changes this browser's view. It is not saved and does not change which dates the server accepts for bookings.")}<div class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">Calendar controls</h2><p class="muted text-sm">Open or close weekend dates. Customers can select only open dates.</p></div><div role="tablist" class="tabs tabs-box tabs-sm">${tab("service", "Package service calendar")}${tab("visit", "Visitation calendar")}</div></div><div class="cal-wrap p-4 sm:p-5">${calendarBlock(kind, "admin")}<div class="space-y-4"><div class="tile"><h3 class="tile-title">${icon("calendar-days", "size-4 text-primary")}Closed dates</h3>${closedMarkup}</div><div class="notice">Click a weekend date to close or reopen it. Past dates cannot be changed. Closing a date does not cancel existing bookings.</div></div></div></div>`;
 }
 function pkgCardPublic(x) {
-  const featured = x.featured ? `<span class="pkg-badge badge badge-secondary gap-1">${icon("star", "size-3")}Most popular</span>` : "";
+  const featured = x.featured ? `<span class="pkg-badge badge badge-accent gap-1">${icon("star", "size-3")}Most popular</span>` : "";
   return `<article class="pkg-card"><div class="pkg-media">${pkgImg(x)}${featured}</div><div class="pkg-body"><h3>${safe(x.name)}</h3><p class="pkg-desc">${safe(x.description)}</p>${pkgChips(safe(x.layers), safe(x.dimensions))}${inclusionList(x)}<div class="pkg-foot"><div class="price-big"><small>Package price</small>${money(x.price)}</div><button class="btn btn-primary" onclick="choosePkgById('${x.id}')">Choose${icon("arrow-right")}</button></div></div></article>`;
 }
 function pkgCardCustom() {
@@ -1792,7 +1792,7 @@ function pkgCardSelect(x, custom) {
   const media = custom ? `<span class="pkg-placeholder">${icon("ruler", "size-14")}</span>` : pkgImg(x);
   const featuredBadge =
     !custom && x.featured
-      ? `<span class="pkg-badge badge badge-secondary gap-1">${icon("star", "size-3")}Most popular</span>`
+      ? `<span class="pkg-badge badge badge-accent gap-1">${icon("star", "size-3")}Most popular</span>`
       : "";
   const selectedBadge = selected ? `<span class="pkg-tick">${icon("check", "size-4")}</span>` : "";
   const description = custom
@@ -2482,7 +2482,7 @@ function statCard(label, value, iconName, opts = {}) {
   const tone = opts.tone || "primary";
   const tones = {
     primary: "bg-primary/10 text-primary",
-    warning: "bg-warning/15 text-warning",
+    warning: "bg-warning/10 text-warning",
     success: "bg-success/10 text-success",
     info: "bg-info/10 text-info",
   };
@@ -2519,7 +2519,7 @@ function setVPage(n) {
   render();
 }
 function searchField(placeholder, value, oninput, label) {
-  return `<label class="input input-sm w-full sm:w-72">${icon("search", "size-4 text-base-content/45")}<input type="search" class="grow" placeholder="${placeholder}" value="${safe(value)}" oninput="${oninput}" aria-label="${label}"></label>`;
+  return `<label class="input input-sm w-full sm:w-72">${icon("search", "size-4 text-base-content/40")}<input type="search" class="grow" placeholder="${placeholder}" value="${safe(value)}" oninput="${oninput}" aria-label="${label}"></label>`;
 }
 
 /* Dashboard figures from the real records. Definitions:
@@ -2618,7 +2618,7 @@ function adminActionMarkup(todo, specialVisits) {
     )
     .join("");
   if (!bookingItems && !visitItems) {
-    return `<div class="px-5 py-10 text-center text-sm text-base-content/60">${icon("circle-check", "size-8 mx-auto mb-2 text-success")}Nothing needs your attention right now.</div>`;
+    return `<div class="px-5 py-10 text-center text-sm text-base-content/65">${icon("circle-check", "size-8 mx-auto mb-2 text-success")}Nothing needs your attention right now.</div>`;
   }
   return bookingItems + visitItems;
 }
@@ -2629,7 +2629,7 @@ function comingUpMarkup(items) {
   return items
     .map(
       (item) =>
-        `<div class="flex items-center gap-3 px-5 py-3"><div class="w-14 shrink-0 rounded-field bg-base-200 py-1.5 text-center"><p class="text-[0.65rem] font-semibold text-base-content/55 uppercase">${new Date(item.d + "T12:00:00").toLocaleString("en-US", { month: "short" })}</p><p class="text-lg leading-none font-bold">${new Date(item.d + "T12:00:00").getDate()}</p></div><div class="min-w-0"><span class="badge badge-ghost badge-sm">${item.t}</span><p class="mt-1 truncate text-sm">${safe(item.l)}</p></div></div>`,
+        `<div class="flex items-center gap-3 px-5 py-3"><div class="w-14 shrink-0 rounded-field bg-base-200 py-1.5 text-center"><p class="text-[0.65rem] font-semibold text-base-content/65 uppercase">${new Date(item.d + "T12:00:00").toLocaleString("en-US", { month: "short" })}</p><p class="text-lg leading-none font-bold">${new Date(item.d + "T12:00:00").getDate()}</p></div><div class="min-w-0"><span class="badge badge-ghost badge-sm">${item.t}</span><p class="mt-1 truncate text-sm">${safe(item.l)}</p></div></div>`,
     )
     .join("");
 }
@@ -2686,7 +2686,7 @@ function bookingRow(b) {
     ? ` · ${b.pondWidth}×${b.pondHeight} m · Filtration ${safe(b.filtration)}`
     : "";
   const freebieMarkup = b.freebie
-    ? `<span class="mt-0.5 flex items-start gap-1 text-xs text-base-content/60">${icon("gift", "size-3.5 mt-px text-secondary")}${safe(b.freebie)}</span>`
+    ? `<span class="mt-0.5 flex items-start gap-1 text-xs text-base-content/65">${icon("gift", "size-3.5 mt-px text-accent")}${safe(b.freebie)}</span>`
     : "";
   const deliveryLabel =
     b.deliveryFee == null ? "not set" : money(b.deliveryFee);
@@ -2701,13 +2701,13 @@ function bookingRow(b) {
     !closed && !awaitingReview && ["Pending", "Approved", "Confirmed"].includes(b.booking)
       ? `<button class="btn btn-ghost btn-xs text-error" onclick="updateBooking('${b.ref}','Cancelled')">Cancel</button>`
       : "";
-  return `<tr><td data-label="Booking"><strong>${b.ref}</strong><span class="block">${safe(b.pkg)}</span><span class="block text-xs text-base-content/60">${safe(b.layers || "—")}${pondMarkup}</span>${freebieMarkup}</td><td data-label="Customer">${safe(b.name)}<span class="block text-xs text-base-content/60">${safe(b.phone || "")}</span><span class="block text-xs text-base-content/60">${safe(b.location || "")}</span></td><td data-label="Service date" class="whitespace-nowrap">${safe(b.date)}</td><td data-label="Status"><div class="flex flex-col items-start gap-1"><span class="badge badge-soft badge-sm ${bookingClass(b.booking)}">${safe(b.booking)}</span><span class="badge badge-soft badge-sm ${payClass(b.payment)}">${safe(b.payment)}</span></div></td><td data-label="Amounts"><strong>${money(b.total)}</strong><span class="block text-xs text-base-content/60">Paid ${money(b.paidAmount || 0)} · Left ${money(left)}</span><span class="block text-xs text-base-content/60">Delivery: ${deliveryLabel}</span></td><td data-label="Next step">${actionMarkup}</td><td data-label="Manage"><div class="flex flex-wrap gap-1"><button class="btn btn-xs" onclick="adminViewBooking('${b.ref}')">${icon("eye", "size-3.5")}View</button>${rejectMarkup}${cancelMarkup}</div></td></tr>`;
+  return `<tr><td data-label="Booking"><strong>${b.ref}</strong><span class="block">${safe(b.pkg)}</span><span class="block text-xs text-base-content/65">${safe(b.layers || "—")}${pondMarkup}</span>${freebieMarkup}</td><td data-label="Customer">${safe(b.name)}<span class="block text-xs text-base-content/65">${safe(b.phone || "")}</span><span class="block text-xs text-base-content/65">${safe(b.location || "")}</span></td><td data-label="Service date" class="whitespace-nowrap">${safe(b.date)}</td><td data-label="Status"><div class="flex flex-col items-start gap-1"><span class="badge badge-soft badge-sm ${bookingClass(b.booking)}">${safe(b.booking)}</span><span class="badge badge-soft badge-sm ${payClass(b.payment)}">${safe(b.payment)}</span></div></td><td data-label="Amounts"><strong>${money(b.total)}</strong><span class="block text-xs text-base-content/65">Paid ${money(b.paidAmount || 0)} · Left ${money(left)}</span><span class="block text-xs text-base-content/65">Delivery: ${deliveryLabel}</span></td><td data-label="Next step">${actionMarkup}</td><td data-label="Manage"><div class="flex flex-wrap gap-1"><button class="btn btn-xs" onclick="adminViewBooking('${b.ref}')">${icon("eye", "size-3.5")}View</button>${rejectMarkup}${cancelMarkup}</div></td></tr>`;
 }
 function bookingTableHtml() {
   const list = adminServiceBookings.filter(bookingMatches);
   const rows = list.length
     ? pageSlice(list, bPage).map(bookingRow).join("")
-    : `<tr><td colspan="7" class="py-10 text-center text-base-content/60">No bookings match your filter.</td></tr>`;
+    : `<tr><td colspan="7" class="py-10 text-center text-base-content/65">No bookings match your filter.</td></tr>`;
   return `<div class="overflow-x-auto"><table class="table table-sm data-table"><thead><tr><th>Booking</th><th>Customer</th><th>Service date</th><th>Status</th><th>Amounts</th><th>Next step</th><th>Manage</th></tr></thead><tbody>${rows}</tbody></table></div>${pagerMarkup(list.length, bPage, "setBPage")}`;
 }
 function refreshBookingTable() {
@@ -2856,7 +2856,7 @@ function owedPaymentRow(b) {
   const isBalance = customerCanPay(b) === "balance";
   const paymentDue = isBalance ? "Outstanding balance" : "50% down payment";
   const amount = isBalance ? b.balance : r2(b.deposit - Number(b.paidAmount || 0));
-  return `<tr><td data-label="Booking"><strong>${b.ref}</strong><span class="block text-xs text-base-content/60">${safe(b.pkg)}</span></td><td data-label="Customer">${safe(b.name)}</td><td data-label="Payment due">${paymentDue}</td><td data-label="Amount" class="font-semibold">${money(amount)}</td><td data-label="Status"><span class="badge badge-soft badge-sm ${payClass(b.payment)}">${safe(b.payment)}</span></td></tr>`;
+  return `<tr><td data-label="Booking"><strong>${b.ref}</strong><span class="block text-xs text-base-content/65">${safe(b.pkg)}</span></td><td data-label="Customer">${safe(b.name)}</td><td data-label="Payment due">${paymentDue}</td><td data-label="Amount" class="font-semibold">${money(amount)}</td><td data-label="Status"><span class="badge badge-soft badge-sm ${payClass(b.payment)}">${safe(b.payment)}</span></td></tr>`;
 }
 function paymentAmountsDiffer(payment) {
   return Math.abs(Number(payment.amount) - Number(payment.expectedAmount)) > 0.001;
@@ -2972,7 +2972,7 @@ function adminVisits() {
   const filters = F.map(visitFilterButton).join("");
   const rows = list.length
     ? pageSlice(list, vPage).map(visitTableRow).join("")
-    : '<tr><td colspan="8" class="py-10 text-center text-base-content/60">No visitation bookings match.</td></tr>';
+    : '<tr><td colspan="8" class="py-10 text-center text-base-content/65">No visitation bookings match.</td></tr>';
   return `<section class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">Visitation bookings</h2><p class="muted text-xs">Farm visits for 1–5 visitors on weekends, including approved special dates.</p></div></div><div class="admin-toolbar"><div role="tablist" class="tabs tabs-box tabs-sm" aria-label="Filter visitations">${filters}</div></div><div class="overflow-x-auto"><table class="table table-sm data-table"><thead><tr><th>Reference</th><th>Visitor</th><th>Farm</th><th>Visit date</th><th>Visitors</th><th>Type</th><th>Status</th><th>Manage</th></tr></thead><tbody>${rows}</tbody></table></div>${pagerMarkup(list.length, vPage, "setVPage")}</section>`;
 }
 function matchesVisitFilter(visit) {
@@ -2989,7 +2989,7 @@ function visitFilterButton(filter) {
 }
 function visitTableRow(visit) {
   const typeLabel = visit.type === "Special" ? "Special date" : "Regular";
-  return `<tr><td data-label="Reference"><strong>${visit.ref}</strong><span class="block text-xs text-base-content/60">Submitted ${safe(visit.submittedAt)}</span></td><td data-label="Visitor">${safe(visit.name)}<span class="block text-xs text-base-content/60">${safe(visit.email)}</span><span class="block text-xs text-base-content/60">${safe(visit.phone)}</span></td><td data-label="Farm">${safe(visit.farm || "—")}</td><td data-label="Visit date" class="whitespace-nowrap">${fmtDate(visit.date, true)}</td><td data-label="Visitors">${visit.visitors}</td><td data-label="Type">${typeLabel}</td><td data-label="Status"><span class="badge badge-soft badge-sm ${visitStatusClass(visit.status)}">${safe(visit.status)}</span></td><td data-label="Manage"><div class="flex flex-wrap gap-1">${visitManageButtons(visit)}</div></td></tr>`;
+  return `<tr><td data-label="Reference"><strong>${visit.ref}</strong><span class="block text-xs text-base-content/65">Submitted ${safe(visit.submittedAt)}</span></td><td data-label="Visitor">${safe(visit.name)}<span class="block text-xs text-base-content/65">${safe(visit.email)}</span><span class="block text-xs text-base-content/65">${safe(visit.phone)}</span></td><td data-label="Farm">${safe(visit.farm || "—")}</td><td data-label="Visit date" class="whitespace-nowrap">${fmtDate(visit.date, true)}</td><td data-label="Visitors">${visit.visitors}</td><td data-label="Type">${typeLabel}</td><td data-label="Status"><span class="badge badge-soft badge-sm ${visitStatusClass(visit.status)}">${safe(visit.status)}</span></td><td data-label="Manage"><div class="flex flex-wrap gap-1">${visitManageButtons(visit)}</div></td></tr>`;
 }
 function visitManageButtons(visit) {
   const statusActions = ["Booked", "Approved"].includes(visit.status)
@@ -3085,10 +3085,10 @@ function customersTableHtml() {
     ? list
         .map((c) => {
           const s = custStats(c);
-          return `<tr><td data-label="Customer"><strong>${safe(c.name)}</strong><span class="block text-xs text-base-content/60">${c.id} · ${safe(c.address || "No address")}</span></td><td data-label="Contact">${safe(c.phone || "—")}<span class="block text-xs text-base-content/60">${safe(c.email || "No email")}</span></td><td data-label="Service bookings">${s.bs.length}</td><td data-label="Visits">${s.vs.length}</td><td data-label="Completed">${s.done}</td><td data-label="Type"><span class="badge badge-soft badge-sm ${s.done >= 2 ? "badge-success" : "badge-neutral"}">${s.done >= 2 ? "Repeat customer" : "Regular / new"}</span></td><td data-label="Manage"><div class="flex flex-wrap gap-1"><button class="btn btn-xs" onclick="viewCustomer('${c.id}')">View</button><button class="btn btn-xs" onclick="openCustomerForm('${c.id}')">${icon("pencil", "size-3.5")}Edit</button><button class="btn btn-ghost btn-xs text-error" onclick="deleteCustomer('${c.id}')">${icon("trash", "size-3.5")}Delete</button></div></td></tr>`;
+          return `<tr><td data-label="Customer"><strong>${safe(c.name)}</strong><span class="block text-xs text-base-content/65">${c.id} · ${safe(c.address || "No address")}</span></td><td data-label="Contact">${safe(c.phone || "—")}<span class="block text-xs text-base-content/65">${safe(c.email || "No email")}</span></td><td data-label="Service bookings">${s.bs.length}</td><td data-label="Visits">${s.vs.length}</td><td data-label="Completed">${s.done}</td><td data-label="Type"><span class="badge badge-soft badge-sm ${s.done >= 2 ? "badge-success" : "badge-neutral"}">${s.done >= 2 ? "Repeat customer" : "Regular / new"}</span></td><td data-label="Manage"><div class="flex flex-wrap gap-1"><button class="btn btn-xs" onclick="viewCustomer('${c.id}')">View</button><button class="btn btn-xs" onclick="openCustomerForm('${c.id}')">${icon("pencil", "size-3.5")}Edit</button><button class="btn btn-ghost btn-xs text-error" onclick="deleteCustomer('${c.id}')">${icon("trash", "size-3.5")}Delete</button></div></td></tr>`;
         })
         .join("")
-    : '<tr><td colspan="7" class="py-10 text-center text-base-content/60">No customers match.</td></tr>';
+    : '<tr><td colspan="7" class="py-10 text-center text-base-content/65">No customers match.</td></tr>';
   return `<div class="overflow-x-auto"><table class="table table-sm data-table"><thead><tr><th>Customer</th><th>Contact</th><th>Service bookings</th><th>Visits</th><th>Completed</th><th>Type</th><th>Manage</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function refreshCustomers() {
@@ -3281,7 +3281,7 @@ function packageMatchesFilters(x) {
 function pkgCardAdmin(x) {
   const inactive = !x.active;
   const code = safe(x.id);
-  const featured = x.featured ? `<span class="pkg-badge badge badge-secondary badge-sm gap-1">${icon("star", "size-3")}Featured</span>` : "";
+  const featured = x.featured ? `<span class="pkg-badge badge badge-accent badge-sm gap-1">${icon("star", "size-3")}Featured</span>` : "";
   const status = inactive ? '<span class="badge badge-neutral badge-sm absolute top-3 right-3">Inactive</span>' : '<span class="badge badge-success badge-sm absolute top-3 right-3">Active</span>';
   return `<article class="pkg-card ${inactive ? "is-hidden" : ""}"><div class="pkg-media h-40">${pkgImg(x)}${featured}${status}</div><div class="pkg-body p-4"><div class="flex items-start justify-between gap-2"><h3>${safe(x.name)}</h3><span class="badge badge-ghost badge-sm font-mono">${code}</span></div><p class="pkg-desc line-clamp-2">${safe(x.description)}</p>${pkgChips(safe(x.layers), safe(x.dimensions))}${inclusionList(x)}<div class="pkg-foot"><div class="price-big text-lg"><small>Package price</small>${money(x.price)}</div><div class="join"><button class="join-item btn btn-sm btn-square" onclick="movePackage('${code}','up')" aria-label="Move earlier" title="Move earlier">${icon("arrow-left")}</button><button class="join-item btn btn-sm btn-square" onclick="movePackage('${code}','down')" aria-label="Move later" title="Move later">${icon("arrow-right")}</button></div></div><div class="pkg-actions"><button class="btn btn-primary btn-sm" onclick="openPackageForm('${code}')">${icon("pencil")}Edit</button><button class="btn btn-sm" onclick="viewPackage('${code}')">Details</button><button class="btn btn-sm" onclick="togglePackage('${code}')">${inactive ? "Activate" : "Deactivate"}</button><button class="btn btn-sm" onclick="duplicatePackage('${code}')">${icon("copy")}Duplicate</button></div></div></article>`;
 }
@@ -3323,7 +3323,7 @@ function viewPackage(code) {
   const x = adminPackageByCode(code);
   if (!x) return;
   const line = (label, value) => `<div class="summary-line"><span>${label}</span><strong>${value}</strong></div>`;
-  const inclusions = x.inclusions.map((item) => `<li class="flex items-start gap-2">${icon("gift", "size-4 text-secondary")}<span>${safe(cleanInclusion(item))}</span></li>`).join("");
+  const inclusions = x.inclusions.map((item) => `<li class="flex items-start gap-2">${icon("gift", "size-4 text-accent")}<span>${safe(cleanInclusion(item))}</span></li>`).join("");
   const body = `<div class="overflow-hidden rounded-box">${packagePhoto(x)}</div><div class="my-3 flex flex-wrap gap-1.5"><span class="badge badge-soft ${x.active ? "badge-success" : "badge-neutral"}">${safe(x.status)}</span>${x.featured ? '<span class="badge badge-soft badge-warning">Featured</span>' : ""}</div>${line("Code", safe(x.id))}${line("Price", money(x.price))}${line("Layers", safe(x.layers))}${line("Dimensions", safe(x.dimensions))}<p class="mt-3 text-sm">${safe(x.description)}</p><h4 class="modal-section">Inclusions</h4><ul class="space-y-1 text-sm">${inclusions}</ul><h4 class="modal-section">History</h4>${line("Created", safe(serverTime(x.createdAt)) + optionalText(" · ", x.createdBy, safe))}${line("Last updated", safe(serverTime(x.updatedAt)) + optionalText(" · ", x.updatedBy, safe))}`;
   openModal("Package details", safe(x.name), body, `<button class="btn" onclick="closeModal()">Close</button><button class="btn btn-primary" onclick="openPackageForm('${safe(x.id)}')">${icon("pencil")}Edit</button>`, true);
 }
@@ -3588,7 +3588,7 @@ function faqCardMarkup(faq) {
   const actionLabel = active ? "Deactivate" : "Activate";
   return `<article class="px-5 py-4"><div class="admin-header"><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><h3 class="font-semibold">${safe(faq.question)}</h3><span class="badge badge-soft badge-sm ${statusClass}">${statusLabel}</span></div><div class="chips mt-2">${keywords
     .map((keyword) => `<span class="badge badge-ghost badge-sm">${safe(keyword)}</span>`)
-    .join("")}</div></div><div class="mini-actions"><button class="btn btn-xs" onclick="openFaqForm('${faqId}')">${icon("pencil", "size-3.5")}Edit</button><button class="btn btn-xs" onclick="toggleFaq('${faqId}',${!active})" ${faqSaving ? "disabled" : ""}>${actionLabel}</button><button class="btn btn-ghost btn-xs text-error" onclick="deleteFaq('${faqId}')" ${faqSaving ? "disabled" : ""}>${icon("trash", "size-3.5")}Delete</button></div></div><p class="mt-2 text-sm whitespace-pre-wrap text-base-content/70">${safe(faq.answer)}</p></article>`;
+    .join("")}</div></div><div class="mini-actions"><button class="btn btn-xs" onclick="openFaqForm('${faqId}')">${icon("pencil", "size-3.5")}Edit</button><button class="btn btn-xs" onclick="toggleFaq('${faqId}',${!active})" ${faqSaving ? "disabled" : ""}>${actionLabel}</button><button class="btn btn-ghost btn-xs text-error" onclick="deleteFaq('${faqId}')" ${faqSaving ? "disabled" : ""}>${icon("trash", "size-3.5")}Delete</button></div></div><p class="mt-2 text-sm whitespace-pre-wrap text-base-content/75">${safe(faq.answer)}</p></article>`;
 }
 
 function faqContentMarkup() {
@@ -3603,7 +3603,7 @@ function faqContentMarkup() {
 function adminFaqs() {
   if (!faqsLoaded && !faqLoading && !faqLoadError) void loadFaqs();
   const faqContent = faqContentMarkup();
-  return `<section class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">${icon("message-circle", "size-4 text-primary")}Test the assistant</h2><p class="muted text-xs">Type a customer question to see which active FAQ answer the assistant returns.</p></div></div><div class="p-5"><div class="join w-full"><label class="input join-item w-full">${icon("search", "size-4 text-base-content/45")}<input id="faqTestInput" class="grow" placeholder="Type a customer question…" aria-label="Customer question to test" onkeydown="if(event.key==='Enter')testFaq()"></label><button class="btn btn-primary join-item" onclick="testFaq()">Test</button></div><div id="faqTest" class="notice mt-3 whitespace-pre-line" aria-live="polite">The answer will appear here.</div></div></section><section class="admin-card mt-6"><div class="admin-card-head"><div><h2 class="admin-card-title">Assistant FAQs</h2><p class="muted text-xs">The assistant matches customer questions to active, administrator-maintained FAQ answers.</p></div><div class="mini-actions"><button class="btn btn-sm" onclick="loadFaqs(true)" ${faqLoading ? "disabled" : ""}>${icon("refresh-cw")}Refresh</button><button class="btn btn-primary btn-sm" onclick="openFaqForm()">${icon("plus")}Add FAQ</button></div></div>${faqContent}</section>`;
+  return `<section class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">${icon("message-circle", "size-4 text-primary")}Test the assistant</h2><p class="muted text-xs">Type a customer question to see which active FAQ answer the assistant returns.</p></div></div><div class="p-5"><div class="join w-full"><label class="input join-item w-full">${icon("search", "size-4 text-base-content/40")}<input id="faqTestInput" class="grow" placeholder="Type a customer question…" aria-label="Customer question to test" onkeydown="if(event.key==='Enter')testFaq()"></label><button class="btn btn-primary join-item" onclick="testFaq()">Test</button></div><div id="faqTest" class="notice mt-3 whitespace-pre-line" aria-live="polite">The answer will appear here.</div></div></section><section class="admin-card mt-6"><div class="admin-card-head"><div><h2 class="admin-card-title">Assistant FAQs</h2><p class="muted text-xs">The assistant matches customer questions to active, administrator-maintained FAQ answers.</p></div><div class="mini-actions"><button class="btn btn-sm" onclick="loadFaqs(true)" ${faqLoading ? "disabled" : ""}>${icon("refresh-cw")}Refresh</button><button class="btn btn-primary btn-sm" onclick="openFaqForm()">${icon("plus")}Add FAQ</button></div></div>${faqContent}</section>`;
 }
 
 async function testFaq() {
@@ -3735,10 +3735,10 @@ function adminSales() {
       : "";
   const bookingRows = adminServiceBookings.length
     ? adminServiceBookings.map(salesBookingRow).join("")
-    : '<tr><td colspan="7" class="py-10 text-center text-base-content/60">No bookings yet.</td></tr>';
+    : '<tr><td colspan="7" class="py-10 text-center text-base-content/65">No bookings yet.</td></tr>';
   const paymentRows = history.length
     ? history.map(salesPaymentRow).join("")
-    : '<tr><td colspan="8" class="py-10 text-center text-base-content/60">No verified transactions yet.</td></tr>';
+    : '<tr><td colspan="8" class="py-10 text-center text-base-content/65">No verified transactions yet.</td></tr>';
   const stats = [
     statCard("Verified money received", money(figures.received), "banknote", { tone: "success", money: true }),
     statCard("Booked value (confirmed bookings)", money(figures.bookedValue), "clipboard-list", { tone: "info", money: true }),
@@ -3750,7 +3750,7 @@ function salesBookingRow(booking) {
   let outstanding = money(booking.balance);
   if (["Rejected", "Cancelled"].includes(booking.booking)) outstanding = "—";
   else if (!COMMITTED_BOOKING_STATUSES.has(booking.booking)) {
-    outstanding = '<span class="text-base-content/60">Awaiting deposit</span>';
+    outstanding = '<span class="text-base-content/65">Awaiting deposit</span>';
   }
   return `<tr><td data-label="Booking" class="font-semibold">${safe(booking.ref)}</td><td data-label="Customer">${safe(booking.name)}</td><td data-label="Booking status"><span class="badge badge-soft badge-sm ${bookingClass(booking.booking)}">${safe(booking.booking)}</span></td><td data-label="Total">${money(booking.total)}</td><td data-label="Payment status"><span class="badge badge-soft badge-sm ${payClass(booking.payment)}">${safe(booking.payment)}</span></td><td data-label="Verified received">${money(booking.paidAmount || 0)}</td><td data-label="Still to collect">${outstanding}</td></tr>`;
 }
@@ -3759,9 +3759,9 @@ function salesPaymentRow({ booking, payment }) {
     payment.paymentTarget === "deposit" ? "50% down payment" : "Remaining balance";
   const verifier = staffName(payment.verifiedBy);
   const verifierMarkup = verifier
-    ? `<span class="block text-xs text-base-content/60">by ${safe(verifier)}</span>`
+    ? `<span class="block text-xs text-base-content/65">by ${safe(verifier)}</span>`
     : "";
-  return `<tr><td data-label="Booking" class="font-semibold">${safe(booking.ref)}</td><td data-label="Customer">${safe(booking.name)}</td><td data-label="Payment type">${paymentType}</td><td data-label="Amount">${money(payment.amount)}</td><td data-label="GCash reference" class="font-mono text-xs">${safe(payment.gcashReference || "—")}</td><td data-label="Receipt file">${safe(payment.receiptFileName)}</td><td data-label="Verified">${safe(serverTime(payment.verifiedAt))}${verifierMarkup}<span class="block text-xs text-base-content/60">Submitted ${safe(serverTime(payment.submittedAt))}</span></td><td data-label="Status"><span class="badge badge-soft badge-sm badge-success">${safe(payment.status)}</span></td></tr>`;
+  return `<tr><td data-label="Booking" class="font-semibold">${safe(booking.ref)}</td><td data-label="Customer">${safe(booking.name)}</td><td data-label="Payment type">${paymentType}</td><td data-label="Amount">${money(payment.amount)}</td><td data-label="GCash reference" class="font-mono text-xs">${safe(payment.gcashReference || "—")}</td><td data-label="Receipt file">${safe(payment.receiptFileName)}</td><td data-label="Verified">${safe(serverTime(payment.verifiedAt))}${verifierMarkup}<span class="block text-xs text-base-content/65">Submitted ${safe(serverTime(payment.submittedAt))}</span></td><td data-label="Status"><span class="badge badge-soft badge-sm badge-success">${safe(payment.status)}</span></td></tr>`;
 }
 
 /* ----- render ----- */

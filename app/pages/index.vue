@@ -162,7 +162,7 @@ const faqs = [
           <h1 id="hero-title" class="mt-5 text-4xl leading-[1.1] font-bold tracking-tight text-base-content sm:text-5xl lg:text-[3.4rem]">
             Australian Red Claw crayfish and the ponds to raise them
           </h1>
-          <p class="mt-5 max-w-xl text-lg leading-relaxed text-base-content/70">
+          <p class="mt-5 max-w-xl text-lg leading-relaxed text-base-content/75">
             Boss Gudo A.R.C. Aqua Farm supplies Red Claw stock and builds pond
             setups for new and growing farms, with training and after-sales
             support. Book a pond package, design a custom pond, or visit the farm.
@@ -178,18 +178,18 @@ const faqs = [
           </div>
           <dl class="mt-10 grid max-w-xl grid-cols-1 gap-x-8 gap-y-4 border-t border-base-300 pt-6 sm:grid-cols-3">
             <div>
-              <dt class="text-sm text-base-content/60">Pond packages</dt>
+              <dt class="text-sm text-base-content/65">Pond packages</dt>
               <dd class="mt-0.5 font-semibold">
                 <template v-if="lowestPrice !== null">From {{ peso(lowestPrice) }}</template>
                 <template v-else>With a freebie</template>
               </dd>
             </div>
             <div>
-              <dt class="text-sm text-base-content/60">Farm visits</dt>
+              <dt class="text-sm text-base-content/65">Farm visits</dt>
               <dd class="mt-0.5 font-semibold">Weekends, 1–5 visitors</dd>
             </div>
             <div>
-              <dt class="text-sm text-base-content/60">Payment</dt>
+              <dt class="text-sm text-base-content/65">Payment</dt>
               <dd class="mt-0.5 font-semibold">50% down via GCash</dd>
             </div>
           </dl>
@@ -204,8 +204,8 @@ const faqs = [
             height="750"
             fetchpriority="high"
           >
-          <figcaption class="mt-3 flex items-start gap-2 text-sm text-base-content/60">
-            <AppIcon name="shrimp" size="size-4 mt-0.5 text-secondary" />
+          <figcaption class="mt-3 flex items-start gap-2 text-sm text-base-content/65">
+            <AppIcon name="shrimp" size="size-4 mt-0.5 text-accent" />
             <span>Australian Red Claw (<em>Cherax quadricarinatus</em>), named for the red patch on mature males’ claws.</span>
           </figcaption>
         </figure>
@@ -220,7 +220,7 @@ const faqs = [
           <h2 id="services-title" class="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
             Services built around your needs
           </h2>
-          <p class="mt-3 text-base-content/70">
+          <p class="mt-3 text-base-content/75">
             Choose a pond package, design your own pond, or visit the farm.
           </p>
         </div>
@@ -236,7 +236,7 @@ const faqs = [
             <AppIcon :name="service.icon" />
           </span>
           <h3 class="mt-5 text-lg font-semibold">{{ service.title }}</h3>
-          <p class="mt-2 flex-1 text-base-content/70">{{ service.text }}</p>
+          <p class="mt-2 flex-1 text-base-content/75">{{ service.text }}</p>
           <NuxtLink :to="service.to" class="link mt-5 inline-flex items-center gap-1.5 font-semibold text-primary no-underline hover:underline">
             {{ service.cta }}
             <AppIcon name="arrow-right" size="size-4" />
@@ -254,7 +254,7 @@ const faqs = [
             <h2 id="packages-title" class="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
               Pond packages ready to book
             </h2>
-            <p class="mt-3 text-base-content/70">
+            <p class="mt-3 text-base-content/75">
               <template v-if="lowestPrice !== null">Packages start at <strong class="text-base-content">{{ peso(lowestPrice) }}</strong>, each with an included freebie.</template>
               <template v-else>Each package includes a freebie to help you get started.</template>
             </p>
@@ -297,27 +297,27 @@ const faqs = [
             <figure class="relative aspect-4/3 bg-base-200">
               <img v-if="item.imageUrl" :src="item.imageUrl" :alt="item.name" class="size-full object-cover" loading="lazy">
               <AppIcon v-else name="shrimp" size="size-16 text-primary/30" />
-              <span v-if="item.featured" class="badge badge-secondary absolute top-3 left-3 gap-1 font-semibold">
+              <span v-if="item.featured" class="badge badge-accent absolute top-3 left-3 gap-1 font-semibold">
                 <AppIcon name="star" size="size-3" />
                 Most popular
               </span>
             </figure>
             <div class="card-body">
               <h3 class="card-title">{{ item.name }}</h3>
-              <p class="line-clamp-2 text-sm text-base-content/70">{{ item.description }}</p>
+              <p class="line-clamp-2 text-sm text-base-content/75">{{ item.description }}</p>
               <div class="flex flex-wrap gap-2">
                 <span class="badge badge-ghost gap-1"><AppIcon name="layers" size="size-3" />{{ item.layers }}</span>
                 <span class="badge badge-ghost gap-1"><AppIcon name="ruler" size="size-3" />{{ item.dimensions }}</span>
               </div>
               <ul v-if="item.inclusions.length" class="mt-1 space-y-1 text-sm">
-                <li v-for="inclusion in item.inclusions" :key="inclusion" class="flex gap-2 text-base-content/80">
-                  <AppIcon name="gift" size="size-4 mt-0.5 text-secondary" />
+                <li v-for="inclusion in item.inclusions" :key="inclusion" class="flex gap-2 text-base-content/75">
+                  <AppIcon name="gift" size="size-4 mt-0.5 text-accent" />
                   {{ inclusionText(inclusion) }}
                 </li>
               </ul>
               <div class="mt-auto flex items-end justify-between gap-3 border-t border-base-300 pt-4">
                 <div>
-                  <p class="text-xs text-base-content/60">Package price</p>
+                  <p class="text-xs text-base-content/65">Package price</p>
                   <p class="text-xl font-bold text-primary">{{ peso(item.price) }}</p>
                 </div>
                 <NuxtLink to="/shop" class="btn btn-primary btn-sm">Details</NuxtLink>
@@ -378,11 +378,11 @@ const faqs = [
     <section class="bg-neutral py-16 text-neutral-content lg:py-20" aria-labelledby="arc-title">
       <div class="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:px-8">
         <div>
-          <p class="text-sm font-semibold text-[#e8a39d]">The species</p>
-          <h2 id="arc-title" class="mt-1 text-3xl font-bold tracking-tight text-white sm:text-4xl">
+          <p class="text-sm font-semibold text-accent-soft">The species</p>
+          <h2 id="arc-title" class="mt-1 text-3xl font-bold tracking-tight text-neutral-content sm:text-4xl">
             Australian Red Claw crayfish
           </h2>
-          <p class="mt-5 leading-relaxed text-neutral-content/80">
+          <p class="mt-5 leading-relaxed text-neutral-content/75">
             The Australian Red Claw (<em>Cherax quadricarinatus</em>) is a
             freshwater crayfish named for the red patch on the claws of mature
             males. Boss Gudo supplies Red Claw stock in several sizes, from
@@ -398,20 +398,20 @@ const faqs = [
           >
         </div>
         <div class="lg:pt-10">
-          <h3 class="text-sm font-semibold text-neutral-content/70">Available stock sizes</h3>
-          <ul class="mt-4 divide-y divide-white/10 border-y border-white/10">
+          <h3 class="text-sm font-semibold text-neutral-content/75">Available stock sizes</h3>
+          <ul class="mt-4 divide-y divide-neutral-content/10 border-y border-neutral-content/10">
             <li v-for="size in stockSizes" :key="size.name" class="flex items-center justify-between gap-4 py-4">
-              <span class="font-medium text-white">{{ size.name }}</span>
-              <span class="text-sm text-neutral-content/70">{{ size.detail }}</span>
+              <span class="font-medium text-neutral-content">{{ size.name }}</span>
+              <span class="text-sm text-neutral-content/75">{{ size.detail }}</span>
             </li>
           </ul>
-          <p class="mt-4 text-sm text-neutral-content/60">Prices and availability are answered by the ARC Assistant from the farm’s latest price list.</p>
+          <p class="mt-4 text-sm text-neutral-content/75">Prices and availability are answered by the ARC Assistant from the farm’s latest price list.</p>
           <div class="mt-6 flex flex-wrap gap-3">
             <button type="button" class="btn btn-primary" @click="openAssistant">
               <AppIcon name="message-circle" />
               Ask about current prices
             </button>
-            <NuxtLink to="/shop" class="btn btn-ghost text-neutral-content hover:bg-white/10">
+            <NuxtLink to="/shop" class="btn btn-ghost text-neutral-content hover:bg-neutral-content/10">
               Pond setups for Red Claw
             </NuxtLink>
           </div>
@@ -429,7 +429,7 @@ const faqs = [
         <li v-for="(step, index) in steps" :key="step.title" class="border-t-2 border-primary pt-5">
           <span class="text-sm font-semibold text-primary">Step {{ index + 1 }}</span>
           <h3 class="mt-2 text-lg font-semibold">{{ step.title }}</h3>
-          <p class="mt-2 text-sm leading-relaxed text-base-content/70">{{ step.text }}</p>
+          <p class="mt-2 text-sm leading-relaxed text-base-content/75">{{ step.text }}</p>
         </li>
       </ol>
     </section>
@@ -445,7 +445,7 @@ const faqs = [
           <div v-for="reason in reasons" :key="reason.title">
             <AppIcon :name="reason.icon" size="size-6 text-primary" />
             <h3 class="mt-3 font-semibold">{{ reason.title }}</h3>
-            <p class="mt-1.5 text-sm leading-relaxed text-base-content/70">{{ reason.text }}</p>
+            <p class="mt-1.5 text-sm leading-relaxed text-base-content/75">{{ reason.text }}</p>
           </div>
         </div>
       </div>
@@ -469,7 +469,7 @@ const faqs = [
             </div>
           </details>
         </div>
-        <p class="mt-6 text-base-content/70">
+        <p class="mt-6 text-base-content/75">
           Have another question?
           <button type="button" class="link link-primary font-semibold" @click="openAssistant">Ask the ARC Assistant</button>
         </p>
@@ -482,7 +482,7 @@ const faqs = [
             <AppIcon name="map-pin" size="size-5 mt-0.5 shrink-0" />
             <span>
               {{ FARM.address }}<br>
-              <span class="text-sm text-primary-content/75">{{ FARM.landmark }} · Search “{{ FARM.mapsQuery }}” on Waze or Google Maps</span>
+              <span class="text-sm text-primary-content/90">{{ FARM.landmark }} · Search “{{ FARM.mapsQuery }}” on Waze or Google Maps</span>
             </span>
           </li>
           <li class="flex items-center gap-3">
@@ -495,8 +495,8 @@ const faqs = [
           </li>
         </ul>
         <div class="mt-8 flex flex-wrap gap-3">
-          <NuxtLink to="/booking" class="btn bg-white text-primary hover:bg-white/90">Book now</NuxtLink>
-          <a :href="MAPS_URL" target="_blank" rel="noopener noreferrer" class="btn btn-ghost text-primary-content hover:bg-white/10">
+          <NuxtLink to="/booking" class="btn bg-primary-content text-primary hover:bg-primary-content/90">Book now</NuxtLink>
+          <a :href="MAPS_URL" target="_blank" rel="noopener noreferrer" class="btn btn-ghost text-primary-content hover:bg-primary-content/10">
             <AppIcon name="map-pin" size="size-4" />
             Open in Maps
           </a>

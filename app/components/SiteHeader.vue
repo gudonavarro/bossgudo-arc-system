@@ -64,7 +64,7 @@ watch(
           class="nav-link inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-base font-medium"
         >
           My Bookings
-          <span data-nav-badge class="badge badge-secondary badge-sm" hidden />
+          <span data-nav-badge class="badge badge-accent badge-sm" hidden />
         </NuxtLink>
       </nav>
 
@@ -123,7 +123,7 @@ watch(
           <NuxtLink to="/mybookings" data-page="mybookings" class="py-3">
             <AppIcon name="clipboard-list" />
             My Bookings
-            <span data-nav-badge class="badge badge-secondary badge-sm" hidden />
+            <span data-nav-badge class="badge badge-accent badge-sm" hidden />
           </NuxtLink>
         </li>
         <li v-if="isAdmin">
@@ -158,19 +158,19 @@ watch(
 }
 
 .brand-tagline {
-  color: color-mix(in oklab, var(--nav-text) 75%, transparent);
+  color: color-mix(in oklab, var(--nav-text) 90%, transparent);
 }
 
 /* Desktop links: soft white text, white underline on the current page. */
 .nav-link {
   position: relative;
-  color: color-mix(in oklab, var(--nav-text) 80%, transparent);
+  color: color-mix(in oklab, var(--nav-text) 90%, transparent);
   transition: color 0.15s, background-color 0.15s;
 }
 
 .nav-link:hover {
   color: var(--nav-text);
-  background: rgb(255 255 255 / 0.08);
+  background: color-mix(in oklab, var(--nav-text) 8%, transparent);
 }
 
 .nav-link.router-link-exact-active,
@@ -212,23 +212,23 @@ watch(
 
 .nav-btn-outline:hover {
   border-color: var(--nav-text);
-  background: rgb(255 255 255 / 0.08);
+  background: color-mix(in oklab, var(--nav-text) 8%, transparent);
 }
 
 /* Mobile menu uses the same green. */
 .mobile-nav {
-  border-color: rgb(255 255 255 / 0.12);
+  border-color: color-mix(in oklab, var(--nav-text) 12%, transparent);
   background: var(--nav-bg);
   color: var(--nav-text);
 }
 
 .mobile-nav-divider {
-  border-color: rgb(255 255 255 / 0.12);
+  border-color: color-mix(in oklab, var(--nav-text) 12%, transparent);
 }
 
 .mobile-nav a.router-link-exact-active,
 .mobile-nav a.active {
-  background: rgb(255 255 255 / 0.1);
+  background: color-mix(in oklab, var(--nav-text) 10%, transparent);
   font-weight: 600;
 }
 

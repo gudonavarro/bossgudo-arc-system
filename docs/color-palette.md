@@ -59,12 +59,19 @@ Use only these four levels of `text-base-content`:
 | Muted | `text-base-content/65` | 4.7:1 | Hints, captions, labels in small print |
 | Disabled | `text-base-content/40` | decorative only | Input icons, disabled items, empty placeholders |
 
-On dark surfaces (`neutral`, `primary`) use the matching `*-content` colour at
-full strength, `/90` or `/75`.
+On dark surfaces use the matching `*-content` colour:
+
+- On `neutral` (near-black green): full strength, `/90` or `/75`.
+- On `primary` (brand green): full strength or `/90`. At `/75` it drops to
+  4.4:1, which is too low for small text.
 
 ### Tints and states
 
-- Tinted backgrounds for icons and soft highlights use `/10` of the colour.
+- Tinted backgrounds for icons use `/10` of the colour. Large soft panels,
+  such as the freebie list, use `/5`.
+- Overlays on coloured surfaces (hover on the navbar, footer buttons, chat
+  header) use the surface's `*-content` colour at `/10` or `/15`, never a raw
+  white.
 - Hover borders on cards use `border-primary/40`.
 - Focus uses the global `primary` outline.
 - Disabled controls use daisyUI's built-in disabled styles.

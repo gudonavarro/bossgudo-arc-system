@@ -184,7 +184,7 @@
     @apply font-display text-3xl leading-tight font-semibold tracking-tight text-base-content sm:text-4xl;
   }
   .page-sub {
-    @apply mt-2 max-w-3xl text-base-content/70;
+    @apply mt-2 max-w-3xl text-base-content/75;
   }
   .section-title {
     @apply font-display text-2xl leading-tight font-semibold tracking-tight text-base-content sm:text-3xl;
@@ -196,7 +196,7 @@
     @apply text-sm font-semibold tracking-[0.14em] text-primary uppercase;
   }
   .muted {
-    @apply text-base-content/65;
+    @apply text-base-content/75;
   }
   .icon-chip {
     @apply grid size-10 place-items-center rounded-xl bg-primary/10 text-primary;
@@ -217,13 +217,13 @@
     @apply mb-2 flex items-center gap-2 text-base font-semibold text-base-content;
   }
   .notice {
-    @apply rounded-field border border-primary/15 bg-primary/5 px-4 py-3 text-sm leading-relaxed text-base-content/80;
+    @apply rounded-field border border-primary/15 bg-primary/5 px-4 py-3 text-sm leading-relaxed text-base-content/75;
   }
   .callout {
     @apply rounded-field border border-warning/30 bg-warning/10 px-4 py-3 text-sm leading-relaxed text-base-content;
   }
   .empty {
-    @apply rounded-box border border-dashed border-base-300 bg-base-100 px-6 py-10 text-center text-sm text-base-content/60;
+    @apply rounded-box border border-dashed border-base-300 bg-base-100 px-6 py-10 text-center text-sm text-base-content/65;
   }
   .admin-header {
     @apply flex flex-wrap items-start justify-between gap-3;
@@ -279,7 +279,7 @@
     @apply flex flex-wrap justify-end gap-2 border-t border-base-300 px-5 py-4 sm:px-6;
   }
   .modal-section {
-    @apply mt-5 mb-1 text-xs font-semibold tracking-wider text-base-content/60 uppercase;
+    @apply mt-5 mb-1 text-xs font-semibold tracking-wider text-base-content/65 uppercase;
   }
 
   /* Status update list */
@@ -294,7 +294,7 @@
     @apply absolute top-1.5 left-[-1.3rem] size-2.5 rounded-full border-2 border-base-100 bg-primary;
   }
   .updates time {
-    @apply mt-0.5 block text-xs text-base-content/55;
+    @apply mt-0.5 block text-xs text-base-content/65;
   }
 
   /* Progress steps */
@@ -317,10 +317,10 @@
     @apply grid grid-cols-7 gap-1 sm:gap-1.5;
   }
   .cal-dayname {
-    @apply py-1 text-center text-xs font-semibold text-base-content/55;
+    @apply py-1 text-center text-xs font-semibold text-base-content/65;
   }
   .cal-day {
-    @apply grid h-10 place-items-center rounded-field text-sm text-base-content/35 select-none sm:h-11;
+    @apply grid h-10 place-items-center rounded-field text-sm text-base-content/40 select-none sm:h-11;
   }
   .cal-day.is-blank {
     @apply invisible;
@@ -358,10 +358,11 @@
     @apply grid gap-5 sm:grid-cols-2 xl:grid-cols-3;
   }
   .pkg-card {
-    @apply relative flex flex-col overflow-hidden rounded-box border border-base-300 bg-base-100 transition-shadow;
+    @apply relative flex flex-col overflow-hidden rounded-box border border-base-300 bg-base-100 transition-colors;
   }
+  /* Same hover on customer and admin pages: a green border, no shadow. */
   .pkg-card:hover {
-    @apply shadow-lg;
+    @apply border-primary/40;
   }
   .pkg-card.is-selectable {
     @apply cursor-pointer;
@@ -373,13 +374,13 @@
     @apply opacity-70;
   }
   .pkg-media {
-    @apply relative grid h-44 place-items-center overflow-hidden bg-linear-to-br from-primary/10 to-accent/20 text-primary/45;
+    @apply relative grid h-44 place-items-center overflow-hidden bg-base-200 text-primary/30;
   }
   .pkg-media > img {
     @apply size-full object-cover;
   }
   .pkg-placeholder {
-    @apply grid size-full place-items-center bg-linear-to-br from-primary/10 to-accent/20 text-primary/45;
+    @apply grid size-full place-items-center bg-base-200 text-primary/30;
   }
   .package-photo {
     @apply block h-56 w-full object-cover;
@@ -397,13 +398,13 @@
     @apply text-lg font-semibold text-base-content;
   }
   .pkg-desc {
-    @apply text-sm leading-relaxed text-base-content/70;
+    @apply text-sm leading-relaxed text-base-content/75;
   }
   .chips {
     @apply flex flex-wrap gap-1.5;
   }
   .freebie {
-    @apply space-y-1.5 rounded-field bg-secondary/5 px-3 py-2.5 text-sm text-base-content/80;
+    @apply space-y-1.5 rounded-field bg-accent/5 px-3 py-2.5 text-sm text-base-content/75;
   }
   .freebie > li {
     @apply flex items-start gap-2;
@@ -415,7 +416,7 @@
     @apply text-xl font-bold text-primary;
   }
   .price-big small {
-    @apply block text-xs font-medium text-base-content/55;
+    @apply block text-xs font-medium text-base-content/65;
   }
   .pkg-actions,
   .mini-actions {
@@ -436,7 +437,7 @@
     @apply grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary;
   }
   .choice-points {
-    @apply mb-4 space-y-2 text-sm text-base-content/80;
+    @apply mb-4 space-y-2 text-sm text-base-content/75;
   }
   .choice-points > li {
     @apply flex items-start gap-2;
@@ -453,7 +454,7 @@
     @apply text-center;
   }
   .result-icon {
-    @apply mx-auto grid size-16 place-items-center rounded-full bg-success/15 text-success;
+    @apply mx-auto grid size-16 place-items-center rounded-full bg-success/10 text-success;
   }
   .booking-card {
     @apply p-5 sm:p-6;
@@ -475,7 +476,7 @@
     @apply flex items-center gap-2 text-base font-semibold text-base-content;
   }
   .admin-card-foot {
-    @apply flex flex-wrap items-center justify-between gap-3 border-t border-base-300 px-5 py-3 text-xs text-base-content/60;
+    @apply flex flex-wrap items-center justify-between gap-3 border-t border-base-300 px-5 py-3 text-xs text-base-content/65;
   }
   .admin-toolbar {
     @apply flex flex-wrap items-center gap-3 border-b border-base-300 bg-base-200/50 px-5 py-3;
@@ -490,14 +491,14 @@
     @apply px-5 py-4;
   }
   .stat-card .stat-title {
-    @apply text-xs font-medium text-base-content/60;
+    @apply text-xs font-medium text-base-content/65;
   }
   .stat-card .stat-value {
     @apply mt-1 text-3xl text-base-content;
   }
 
   .data-table thead th {
-    @apply bg-base-200/60 text-xs font-semibold tracking-wide text-base-content/60 uppercase;
+    @apply bg-base-200/60 text-xs font-semibold tracking-wide text-base-content/65 uppercase;
   }
   .data-table tbody tr {
     @apply align-top transition-colors hover:bg-base-200/50;
@@ -524,7 +525,7 @@
     }
     .data-table td[data-label]::before {
       content: attr(data-label);
-      @apply absolute top-1.5 left-0 w-28 text-xs font-medium text-base-content/55;
+      @apply absolute top-1.5 left-0 w-28 text-xs font-medium text-base-content/65;
     }
     .data-table td[colspan] {
       padding-inline: 0 !important;
@@ -557,21 +558,8 @@
   [data-theme="bossgudo"] .section-title {
     @apply font-bold;
   }
-  [data-theme="bossgudo"] .muted {
-    @apply text-base-content/70;
-  }
   [data-theme="bossgudo"] .eyebrow {
     @apply tracking-normal normal-case;
-  }
-  /* Borders instead of drop shadows on hover. */
-  [data-theme="bossgudo"] .pkg-card:hover {
-    @apply border-primary/40 shadow-none;
-  }
-  /* Flat placeholders instead of gradients for packages without photos. */
-  [data-theme="bossgudo"] .pkg-media,
-  [data-theme="bossgudo"] .pkg-placeholder {
-    background-image: none;
-    @apply bg-base-200 text-primary/30;
   }
 }
 
@@ -598,7 +586,7 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: #fff;
+    color: var(--color-neutral-content);
     opacity: 0;
     transition:
       opacity 0.2s ease,
@@ -655,7 +643,7 @@
   .lightbox-count {
     display: block;
     margin-top: 0.125rem;
-    color: rgb(255 255 255 / 0.7);
+    color: color-mix(in oklab, var(--color-neutral-content) 75%, transparent);
   }
   .lightbox-btn {
     position: absolute;
