@@ -3262,7 +3262,8 @@ function reloadAdminCustomers() {
 }
 /** Searches as the admin types, after a short pause. */
 function searchCustomers(value) {
-  cSearch = value;
+  // The server accepts up to 100 characters of search text.
+  cSearch = String(value).slice(0, 100);
   cPage = 1;
   clearTimeout(adminCustomerSearchTimer);
   adminCustomerSearchTimer = setTimeout(reloadAdminCustomers, 300);

@@ -8,8 +8,9 @@ import {
   listCustomers,
 } from "./admin-customers";
 import {
+  HttpError,
   OBJECT_ID_PATTERN,
-  handleRouteError,
+  getErrorName,
   paginationMeta,
   parsePagination,
 } from "./service-booking";
@@ -22,11 +23,30 @@ const { createAuthenticationMiddleware } = require(
   serverUtilsPath("authenticate.js"),
 );
 
-/** Reads the list query: page, limit, search text and filter. */
+const MAX_SEARCH_LENGTH = 100;
+const MAX_PAGE = 1000;
+const LIST_PARAMS = ["page", "limit", "search", "filter"];
+
+/**
+ * Reads the list query: page, limit, search text and filter. Each value
+ * must be given once as plain text (no arrays or objects), so a crafted
+ * query string cannot change how the database is searched.
+ */
 function parseCustomerListQuery(query) {
+  for (const key of LIST_PARAMS) {
+    if (query[key] !== undefined && typeof query[key] !== "string") {
+      return { error: `${key} must be a single value.` };
+    }
+  }
   const pagination = parsePagination(query);
   if (pagination.error) return pagination;
-  const search = typeof query.search === "string" ? query.search : "";
+  if (pagination.value.page > MAX_PAGE) {
+    return { error: `Page must be at most ${MAX_PAGE}.` };
+  }
+  const search = (query.search ?? "").trim();
+  if (search.length > MAX_SEARCH_LENGTH) {
+    return { error: `Search must be at most ${MAX_SEARCH_LENGTH} characters.` };
+  }
   const filter = query.filter === undefined ? "all" : query.filter;
   if (!CUSTOMER_FILTERS.includes(filter)) {
     return { error: `Filter must be one of: ${CUSTOMER_FILTERS.join(", ")}.` };
@@ -39,6 +59,21 @@ function parseCustomerListQuery(query) {
  * (role "customer") with totals from their real bookings. Every route
  * requires an administrator session.
  */
+/**
+ * Error responses for the customer routes. Database details are only
+ * logged by name; the admin sees a short, safe message.
+ */
+function handleCustomerError(response, error, context) {
+  if (error instanceof HttpError) {
+    return response.status(error.status).json({ error: error.message });
+  }
+  if (getErrorName(error) === "CastError") {
+    return response.status(400).json({ error: "Invalid customer request." });
+  }
+  console.error(`${context} request failed:`, getErrorName(error));
+  return response.status(503).json({ error: "Customer records are temporarily unavailable." });
+}
+
 function createAdminCustomerRouter() {
   const router = express.Router();
   const authenticateAdmin = createAuthenticationMiddleware({ requiredRole: "admin" });
@@ -66,7 +101,7 @@ function createAdminCustomerRouter() {
         pagination: paginationMeta(query.value, page.total),
       });
     } catch (error) {
-      return handleRouteError(response, error, "Admin customer list");
+      return handleCustomerError(response, error, "Admin customer list");
     }
   });
 
@@ -87,7 +122,7 @@ function createAdminCustomerRouter() {
       );
       return response.status(200).json({ customer, ...history });
     } catch (error) {
-      return handleRouteError(response, error, "Admin customer lookup");
+      return handleCustomerError(response, error, "Admin customer lookup");
     }
   });
 
@@ -95,4 +130,9 @@ function createAdminCustomerRouter() {
   return router;
 }
 
-export { createAdminCustomerRouter, parseCustomerListQuery };
+export {
+  MAX_SEARCH_LENGTH,
+  createAdminCustomerRouter,
+  handleCustomerError,
+  parseCustomerListQuery,
+};
