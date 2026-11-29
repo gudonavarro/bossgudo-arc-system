@@ -363,6 +363,16 @@ let faqsLoaded = false;
 let faqLoading = false;
 let faqLoadError = "";
 let faqSaving = false;
+let faqSearch = "",
+  faqStatus = "all",
+  faqCounts = null,
+  faqRequest = 0,
+  faqSearchTimer = null;
+const FAQ_STATUS_FILTERS = [
+  ["all", "All"],
+  ["active", "Active"],
+  ["inactive", "Inactive"],
+];
 
 /* ---------- package catalog ----------
    Packages and custom pond rates come from GET /api/service-packages (active
@@ -2572,6 +2582,10 @@ function openAdminTab(tab) {
   if (tab === "calendar" && availabilityState !== "loading") availabilityState = "idle";
   // Opening Customers always shows the latest records.
   if (tab === "customers" && adminCustomerState !== "loading") adminCustomerState = "idle";
+  if (tab === "faqs" && !faqLoading) {
+    faqsLoaded = false;
+    faqLoadError = "";
+  }
   adminTab = tab;
   render();
   window.scrollTo({ top: 0 });
@@ -3702,6 +3716,8 @@ async function faqApiRequest(path, options = {}) {
   let response;
   try {
     response = await fetch(path, {
+      credentials: "same-origin",
+      cache: "no-store",
       ...options,
       headers: {
         "Content-Type": "application/json",
@@ -3716,8 +3732,10 @@ async function faqApiRequest(path, options = {}) {
   try {
     result = await response.json();
   } catch {
+    if (!response.ok) throw new Error(`The FAQ service is unavailable (error ${response.status}).`);
     throw new SyntaxError("The FAQ service returned an invalid response.");
   }
+  if (response.status === 401) throw new Error("Your session has ended. Please log in again.");
   if (!response.ok) {
     throw new Error(
       typeof result?.error === "string"
@@ -3729,25 +3747,74 @@ async function faqApiRequest(path, options = {}) {
 }
 
 async function loadFaqs(force = false) {
-  if (faqLoading || (faqsLoaded && !force)) return;
+  if (!force && (faqLoading || faqsLoaded)) return;
   faqLoading = true;
   faqLoadError = "";
+  const requestId = ++faqRequest;
+  const params = new URLSearchParams();
+  if (faqSearch.trim()) params.set("search", faqSearch.trim());
+  if (faqStatus !== "all") params.set("status", faqStatus);
+  const query = params.toString();
   try {
-    const result = await faqApiRequest("/api/admin/faqs");
+    const result = await faqApiRequest(`/api/admin/faqs${query ? `?${query}` : ""}`);
+    if (requestId !== faqRequest) return;
     if (!Array.isArray(result.faqs)) {
       throw new TypeError("The FAQ service returned invalid FAQ data.");
     }
     faqs = result.faqs;
+    faqCounts = result.counts || null;
     faqsLoaded = true;
   } catch (error) {
+    if (requestId !== faqRequest) return;
     const errorName = error instanceof Error ? error.name : "UnknownError";
     console.error("FAQ loading failed:", errorName);
     faqLoadError =
       error instanceof Error ? error.message : "Unable to load FAQs.";
-  } finally {
-    faqLoading = false;
-    if (page === "admin" && adminTab === "faqs") render();
   }
+  faqLoading = false;
+  if (page === "admin" && adminTab === "faqs") refreshFaqList();
+}
+/** Redraws the FAQ list and counts only, so the search box keeps focus. */
+function refreshFaqList() {
+  const host = document.getElementById("faqHost");
+  if (!host) {
+    render();
+    return;
+  }
+  host.innerHTML = faqContentMarkup();
+  const summary = document.getElementById("faqSummary");
+  if (summary) summary.textContent = faqSummaryText();
+  document.querySelectorAll("[data-faq-status]").forEach((tab) => {
+    const active = tab.dataset.faqStatus === faqStatus;
+    tab.classList.toggle("tab-active", active);
+    tab.setAttribute("aria-selected", String(active));
+    tab.textContent = faqStatusLabel(tab.dataset.faqStatus);
+  });
+}
+function reloadFaqs() {
+  faqsLoaded = false;
+  faqLoadError = "";
+  faqLoading = true;
+  refreshFaqList();
+  void loadFaqs(true);
+}
+function searchFaqs(value) {
+  faqSearch = String(value).slice(0, 100);
+  clearTimeout(faqSearchTimer);
+  faqSearchTimer = setTimeout(reloadFaqs, 300);
+}
+function setFaqStatus(status) {
+  faqStatus = status;
+  reloadFaqs();
+}
+function faqStatusLabel(status) {
+  const label = FAQ_STATUS_FILTERS.find(([value]) => value === status)?.[1] ?? status;
+  const count = faqCounts ? { all: faqCounts.total, active: faqCounts.active, inactive: faqCounts.inactive }[status] : null;
+  return count == null ? label : `${label} (${count})`;
+}
+function faqSummaryText() {
+  if (!faqCounts) return "The assistant matches customer questions to active, administrator-maintained FAQ answers.";
+  return `${faqCounts.total} FAQ${faqCounts.total === 1 ? "" : "s"} · ${faqCounts.active} active, used by the assistant · ${faqCounts.inactive} inactive`;
 }
 
 function faqCardMarkup(faq) {
@@ -3765,16 +3832,18 @@ function faqCardMarkup(faq) {
 function faqContentMarkup() {
   if (faqLoading) return '<div class="space-y-3 p-5" aria-busy="true"><span class="sr-only" role="status">Loading FAQs…</span><div class="skeleton h-20"></div><div class="skeleton h-20"></div></div>';
   if (faqLoadError) {
-    return `<div class="p-5"><div class="alert alert-error alert-soft" role="alert">${icon("circle-alert", "size-5")}<span>${safe(faqLoadError)}</span><button class="btn btn-sm" onclick="loadFaqs(true)">${icon("refresh-cw")}Retry</button></div></div>`;
+    return `<div class="p-5"><div class="alert alert-error alert-soft" role="alert">${icon("circle-alert", "size-5")}<span>${safe(faqLoadError)}</span><button class="btn btn-sm" onclick="reloadFaqs()">${icon("refresh-cw")}Retry</button></div></div>`;
   }
   const cards = faqs.map(faqCardMarkup).join("");
-  return cards ? `<div class="divide-y divide-base-300">${cards}</div>` : '<p class="muted px-5 py-10 text-center text-sm">No FAQs yet.</p>';
+  const narrowed = faqSearch.trim() || faqStatus !== "all";
+  const empty = narrowed ? "No FAQs match your search or filter." : "No FAQs yet. Add one so the assistant can answer it.";
+  return cards ? `<div class="divide-y divide-base-300">${cards}</div>` : `<p class="muted px-5 py-10 text-center text-sm">${empty}</p>`;
 }
 
 function adminFaqs() {
   if (!faqsLoaded && !faqLoading && !faqLoadError) void loadFaqs();
   const faqContent = faqContentMarkup();
-  return `<section class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">${icon("message-circle", "size-4 text-primary")}Test the assistant</h2><p class="muted text-xs">Type a customer question to see which active FAQ answer the assistant returns.</p></div></div><div class="p-5"><div class="join w-full"><label class="input join-item w-full">${icon("search", "size-4 text-base-content/40")}<input id="faqTestInput" class="grow" placeholder="Type a customer question…" aria-label="Customer question to test" onkeydown="if(event.key==='Enter')testFaq()"></label><button class="btn btn-primary join-item" onclick="testFaq()">Test</button></div><div id="faqTest" class="notice mt-3 whitespace-pre-line" aria-live="polite">The answer will appear here.</div></div></section><section class="admin-card mt-6"><div class="admin-card-head"><div><h2 class="admin-card-title">Assistant FAQs</h2><p class="muted text-xs">The assistant matches customer questions to active, administrator-maintained FAQ answers.</p></div><div class="mini-actions"><button class="btn btn-sm" onclick="loadFaqs(true)" ${faqLoading ? "disabled" : ""}>${icon("refresh-cw")}Refresh</button><button class="btn btn-primary btn-sm" onclick="openFaqForm()">${icon("plus")}Add FAQ</button></div></div>${faqContent}</section>`;
+  return `<section class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">${icon("message-circle", "size-4 text-primary")}Test the assistant</h2><p class="muted text-xs">Type a customer question to see which active FAQ answer the assistant returns.</p></div></div><div class="p-5"><div class="join w-full"><label class="input join-item w-full">${icon("search", "size-4 text-base-content/40")}<input id="faqTestInput" class="grow" placeholder="Type a customer question…" aria-label="Customer question to test" onkeydown="if(event.key==='Enter')testFaq()"></label><button class="btn btn-primary join-item" onclick="testFaq()">Test</button></div><div id="faqTest" class="notice mt-3 whitespace-pre-line" aria-live="polite">The answer will appear here.</div></div></section><section class="admin-card mt-6"><div class="admin-card-head"><div><h2 class="admin-card-title">Assistant FAQs</h2><p class="muted text-xs" id="faqSummary">${faqSummaryText()}</p></div><div class="mini-actions"><button class="btn btn-sm" onclick="reloadFaqs()">${icon("refresh-cw")}Refresh</button><button class="btn btn-primary btn-sm" onclick="openFaqForm()">${icon("plus")}Add FAQ</button></div></div><div class="admin-toolbar">${searchField("Search questions, answers or keywords…", faqSearch, "searchFaqs(this.value)", "Search FAQs")}<div role="tablist" class="tabs tabs-box tabs-sm" aria-label="Filter FAQs by status">${FAQ_STATUS_FILTERS.map(([value]) => `<button role="tab" class="tab ${faqStatus === value ? "tab-active" : ""}" aria-selected="${faqStatus === value}" data-faq-status="${value}" onclick="setFaqStatus('${value}')">${faqStatusLabel(value)}</button>`).join("")}</div></div><div id="faqHost">${faqContent}</div></section>`;
 }
 
 async function testFaq() {
