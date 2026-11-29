@@ -331,11 +331,11 @@ const faqs = [
     <!-- About the farm -->
     <section class="mx-auto grid max-w-7xl items-center gap-10 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:gap-14 lg:px-8 lg:py-20" aria-labelledby="about-title">
       <img
-        src="/images/aquaculture-ponds.jpg"
-        alt="Aerated aquaculture ponds with a farm building beside them"
+        src="/images/bossgudo-arc-home-crayfish-tanks.jpg"
+        alt="Raised tarpaulin crayfish tanks at the farm, with floating plants on the water"
         class="aspect-4/3 w-full rounded-box object-cover"
-        width="1280"
-        height="720"
+        width="2048"
+        height="1160"
         loading="lazy"
       >
       <div>
