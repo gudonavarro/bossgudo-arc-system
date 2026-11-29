@@ -363,6 +363,16 @@ let faqsLoaded = false;
 let faqLoading = false;
 let faqLoadError = "";
 let faqSaving = false;
+let faqSearch = "",
+  faqStatus = "all",
+  faqCounts = null,
+  faqRequest = 0,
+  faqSearchTimer = null;
+const FAQ_STATUS_FILTERS = [
+  ["all", "All"],
+  ["active", "Active"],
+  ["inactive", "Inactive"],
+];
 
 /* ---------- package catalog ----------
    Packages and custom pond rates come from GET /api/service-packages (active
@@ -2572,6 +2582,10 @@ function openAdminTab(tab) {
   if (tab === "calendar" && availabilityState !== "loading") availabilityState = "idle";
   // Opening Customers always shows the latest records.
   if (tab === "customers" && adminCustomerState !== "loading") adminCustomerState = "idle";
+  if (tab === "faqs" && !faqLoading) {
+    faqsLoaded = false;
+    faqLoadError = "";
+  }
   adminTab = tab;
   render();
   window.scrollTo({ top: 0 });
@@ -3702,6 +3716,8 @@ async function faqApiRequest(path, options = {}) {
   let response;
   try {
     response = await fetch(path, {
+      credentials: "same-origin",
+      cache: "no-store",
       ...options,
       headers: {
         "Content-Type": "application/json",
@@ -3716,8 +3732,10 @@ async function faqApiRequest(path, options = {}) {
   try {
     result = await response.json();
   } catch {
+    if (!response.ok) throw new Error(`The FAQ service is unavailable (error ${response.status}).`);
     throw new SyntaxError("The FAQ service returned an invalid response.");
   }
+  if (response.status === 401) throw new Error("Your session has ended. Please log in again.");
   if (!response.ok) {
     throw new Error(
       typeof result?.error === "string"
@@ -3729,52 +3747,108 @@ async function faqApiRequest(path, options = {}) {
 }
 
 async function loadFaqs(force = false) {
-  if (faqLoading || (faqsLoaded && !force)) return;
+  if (!force && (faqLoading || faqsLoaded)) return;
   faqLoading = true;
   faqLoadError = "";
+  const requestId = ++faqRequest;
+  const params = new URLSearchParams();
+  if (faqSearch.trim()) params.set("search", faqSearch.trim());
+  if (faqStatus !== "all") params.set("status", faqStatus);
+  const query = params.toString();
   try {
-    const result = await faqApiRequest("/api/admin/faqs");
+    const result = await faqApiRequest(`/api/admin/faqs${query ? `?${query}` : ""}`);
+    if (requestId !== faqRequest) return;
     if (!Array.isArray(result.faqs)) {
       throw new TypeError("The FAQ service returned invalid FAQ data.");
     }
     faqs = result.faqs;
+    faqCounts = result.counts || null;
     faqsLoaded = true;
   } catch (error) {
+    if (requestId !== faqRequest) return;
     const errorName = error instanceof Error ? error.name : "UnknownError";
     console.error("FAQ loading failed:", errorName);
     faqLoadError =
       error instanceof Error ? error.message : "Unable to load FAQs.";
-  } finally {
-    faqLoading = false;
-    if (page === "admin" && adminTab === "faqs") render();
   }
+  faqLoading = false;
+  if (page === "admin" && adminTab === "faqs") refreshFaqList();
+}
+/** Redraws the FAQ list and counts only, so the search box keeps focus. */
+function refreshFaqList() {
+  const host = document.getElementById("faqHost");
+  if (!host) {
+    render();
+    return;
+  }
+  host.innerHTML = faqContentMarkup();
+  const summary = document.getElementById("faqSummary");
+  if (summary) summary.textContent = faqSummaryText();
+  document.querySelectorAll("[data-faq-status]").forEach((tab) => {
+    const active = tab.dataset.faqStatus === faqStatus;
+    tab.classList.toggle("tab-active", active);
+    tab.setAttribute("aria-selected", String(active));
+    tab.textContent = faqStatusLabel(tab.dataset.faqStatus);
+  });
+}
+function reloadFaqs() {
+  faqsLoaded = false;
+  faqLoadError = "";
+  faqLoading = true;
+  refreshFaqList();
+  void loadFaqs(true);
+}
+function searchFaqs(value) {
+  faqSearch = String(value).slice(0, 100);
+  clearTimeout(faqSearchTimer);
+  faqSearchTimer = setTimeout(reloadFaqs, 300);
+}
+function setFaqStatus(status) {
+  faqStatus = status;
+  reloadFaqs();
+}
+function faqStatusLabel(status) {
+  const label = FAQ_STATUS_FILTERS.find(([value]) => value === status)?.[1] ?? status;
+  const count = faqCounts ? { all: faqCounts.total, active: faqCounts.active, inactive: faqCounts.inactive }[status] : null;
+  return count == null ? label : `${label} (${count})`;
+}
+function faqSummaryText() {
+  if (!faqCounts) return "The assistant matches customer questions to active, administrator-maintained FAQ answers.";
+  return `${faqCounts.total} FAQ${faqCounts.total === 1 ? "" : "s"} · ${faqCounts.active} active, used by the assistant · ${faqCounts.inactive} inactive`;
 }
 
 function faqCardMarkup(faq) {
-  const active = faq.active !== false;
+  // Same rule as the chatbot: only FAQs saved as active are used.
+  const active = faq.active === true;
   const faqId = safe(faq._id);
   const keywords = Array.isArray(faq.keywords) ? faq.keywords : [];
   const statusClass = active ? "badge-success" : "badge-neutral";
   const statusLabel = active ? "Active" : "Inactive";
   const actionLabel = active ? "Deactivate" : "Activate";
+  const linkMarkup =
+    faq.link?.label && faq.link?.href
+      ? `<p class="muted mt-2 text-xs">Link: ${safe(faq.link.label)} → ${safe(faq.link.href)}</p>`
+      : "";
   return `<article class="px-5 py-4"><div class="admin-header"><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><h3 class="font-semibold">${safe(faq.question)}</h3><span class="badge badge-soft badge-sm ${statusClass}">${statusLabel}</span></div><div class="chips mt-2">${keywords
     .map((keyword) => `<span class="badge badge-ghost badge-sm">${safe(keyword)}</span>`)
-    .join("")}</div></div><div class="mini-actions"><button class="btn btn-xs" onclick="openFaqForm('${faqId}')">${icon("pencil", "size-3.5")}Edit</button><button class="btn btn-xs" onclick="toggleFaq('${faqId}',${!active})" ${faqSaving ? "disabled" : ""}>${actionLabel}</button><button class="btn btn-ghost btn-xs text-error" onclick="deleteFaq('${faqId}')" ${faqSaving ? "disabled" : ""}>${icon("trash", "size-3.5")}Delete</button></div></div><p class="mt-2 text-sm whitespace-pre-wrap text-base-content/75">${safe(faq.answer)}</p></article>`;
+    .join("")}</div>${linkMarkup}</div><div class="mini-actions"><button class="btn btn-xs" onclick="openFaqForm('${faqId}')" ${faqSaving ? "disabled" : ""}>${icon("pencil", "size-3.5")}Edit</button><button class="btn btn-xs" onclick="toggleFaq('${faqId}',${!active})" ${faqSaving ? "disabled" : ""}>${actionLabel}</button><button class="btn btn-ghost btn-xs text-error" onclick="deleteFaq('${faqId}')" ${faqSaving ? "disabled" : ""}>${icon("trash", "size-3.5")}Delete</button></div></div><p class="mt-2 text-sm whitespace-pre-wrap text-base-content/75">${safe(faq.answer)}</p></article>`;
 }
 
 function faqContentMarkup() {
   if (faqLoading) return '<div class="space-y-3 p-5" aria-busy="true"><span class="sr-only" role="status">Loading FAQs…</span><div class="skeleton h-20"></div><div class="skeleton h-20"></div></div>';
   if (faqLoadError) {
-    return `<div class="p-5"><div class="alert alert-error alert-soft" role="alert">${icon("circle-alert", "size-5")}<span>${safe(faqLoadError)}</span><button class="btn btn-sm" onclick="loadFaqs(true)">${icon("refresh-cw")}Retry</button></div></div>`;
+    return `<div class="p-5"><div class="alert alert-error alert-soft" role="alert">${icon("circle-alert", "size-5")}<span>${safe(faqLoadError)}</span><button class="btn btn-sm" onclick="reloadFaqs()">${icon("refresh-cw")}Retry</button></div></div>`;
   }
   const cards = faqs.map(faqCardMarkup).join("");
-  return cards ? `<div class="divide-y divide-base-300">${cards}</div>` : '<p class="muted px-5 py-10 text-center text-sm">No FAQs yet.</p>';
+  const narrowed = faqSearch.trim() || faqStatus !== "all";
+  const empty = narrowed ? "No FAQs match your search or filter." : "No FAQs yet. Add one so the assistant can answer it.";
+  return cards ? `<div class="divide-y divide-base-300">${cards}</div>` : `<p class="muted px-5 py-10 text-center text-sm">${empty}</p>`;
 }
 
 function adminFaqs() {
   if (!faqsLoaded && !faqLoading && !faqLoadError) void loadFaqs();
   const faqContent = faqContentMarkup();
-  return `<section class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">${icon("message-circle", "size-4 text-primary")}Test the assistant</h2><p class="muted text-xs">Type a customer question to see which active FAQ answer the assistant returns.</p></div></div><div class="p-5"><div class="join w-full"><label class="input join-item w-full">${icon("search", "size-4 text-base-content/40")}<input id="faqTestInput" class="grow" placeholder="Type a customer question…" aria-label="Customer question to test" onkeydown="if(event.key==='Enter')testFaq()"></label><button class="btn btn-primary join-item" onclick="testFaq()">Test</button></div><div id="faqTest" class="notice mt-3 whitespace-pre-line" aria-live="polite">The answer will appear here.</div></div></section><section class="admin-card mt-6"><div class="admin-card-head"><div><h2 class="admin-card-title">Assistant FAQs</h2><p class="muted text-xs">The assistant matches customer questions to active, administrator-maintained FAQ answers.</p></div><div class="mini-actions"><button class="btn btn-sm" onclick="loadFaqs(true)" ${faqLoading ? "disabled" : ""}>${icon("refresh-cw")}Refresh</button><button class="btn btn-primary btn-sm" onclick="openFaqForm()">${icon("plus")}Add FAQ</button></div></div>${faqContent}</section>`;
+  return `<section class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">${icon("message-circle", "size-4 text-primary")}Test the assistant</h2><p class="muted text-xs">Type a customer question to see which active FAQ answer the assistant returns.</p></div></div><div class="p-5"><div class="join w-full"><label class="input join-item w-full">${icon("search", "size-4 text-base-content/40")}<input id="faqTestInput" class="grow" placeholder="Type a customer question…" aria-label="Customer question to test" onkeydown="if(event.key==='Enter')testFaq()"></label><button class="btn btn-primary join-item" onclick="testFaq()">Test</button></div><div id="faqTest" class="notice mt-3 whitespace-pre-line" aria-live="polite">The answer will appear here.</div></div></section><section class="admin-card mt-6"><div class="admin-card-head"><div><h2 class="admin-card-title">Assistant FAQs</h2><p class="muted text-xs" id="faqSummary">${faqSummaryText()}</p></div><div class="mini-actions"><button class="btn btn-sm" onclick="reloadFaqs()">${icon("refresh-cw")}Refresh</button><button class="btn btn-primary btn-sm" onclick="openFaqForm()">${icon("plus")}Add FAQ</button></div></div><div class="admin-toolbar">${searchField("Search questions, answers or keywords…", faqSearch, "searchFaqs(this.value)", "Search FAQs")}<div role="tablist" class="tabs tabs-box tabs-sm" aria-label="Filter FAQs by status">${FAQ_STATUS_FILTERS.map(([value]) => `<button role="tab" class="tab ${faqStatus === value ? "tab-active" : ""}" aria-selected="${faqStatus === value}" data-faq-status="${value}" onclick="setFaqStatus('${value}')">${faqStatusLabel(value)}</button>`).join("")}</div></div><div id="faqHost">${faqContent}</div></section>`;
 }
 
 async function testFaq() {
@@ -3787,11 +3861,30 @@ async function testFaq() {
   }
   resultElement.textContent = "Checking active FAQ answers...";
   try {
+    // The same endpoint and saved answers customers use in the chat.
     const result = await faqApiRequest("/api/chatbot/message", {
       method: "POST",
       body: JSON.stringify({ message }),
     });
-    resultElement.textContent = result.answer;
+    if (!result.matched) {
+      resultElement.innerHTML = '<p class="text-xs font-semibold text-base-content/65">No active FAQ matched, so the assistant gives its standard reply:</p><p class="mt-1"></p>';
+      const reply = resultElement.lastElementChild;
+      const anchor = chatHighlightLink(result.answer, result.highlight);
+      if (anchor) {
+        const at = result.answer.indexOf(result.highlight.text);
+        reply.append(result.answer.slice(0, at), anchor, result.answer.slice(at + result.highlight.text.length));
+      } else {
+        reply.textContent = result.answer;
+      }
+      return;
+    }
+    let question = faqs.find((faq) => faq._id === result.faqId)?.question;
+    if (!question && result.faqId) {
+      const lookup = await faqApiRequest(`/api/admin/faqs/${encodeURIComponent(result.faqId)}`).catch(() => null);
+      question = lookup?.faq?.question;
+    }
+    const link = result.link ? `<p class="mt-2 text-xs">Link shown: <strong>${safe(result.link.label)}</strong> → ${safe(result.link.href)}</p>` : "";
+    resultElement.innerHTML = `<p class="text-xs font-semibold text-base-content/65">Matched FAQ: ${safe(question || "an active FAQ")}</p><p class="mt-1">${safe(result.answer)}</p>${link}`;
   } catch (error) {
     resultElement.textContent =
       error instanceof Error ? error.message : "Unable to test the assistant.";
@@ -3804,8 +3897,9 @@ function openFaqForm(id) {
   openModal(
     faq ? "Edit FAQ" : "Add FAQ",
     "",
-    `${fld("m_fq", "Question", faq?.question, "text", 'maxlength="300"')}${fld("m_fk", "Keywords (comma-separated)", keywords, "text", 'maxlength="1000" placeholder="e.g. crayfish, craylings"')}<div class="field"><label for="m_fa">Predefined answer shown to the customer</label><textarea class="textarea w-full" id="m_fa" maxlength="5000" style="min-height:120px">${safe(faq?.answer || "")}</textarea></div><label class="check-row"><input class="checkbox checkbox-primary checkbox-sm mt-0.5" type="checkbox" id="m_factive" ${faq?.active === false ? "" : "checked"}><span>Active and available to customers</span></label>`,
-    `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveFaq('${faq ? safe(faq._id) : ""}')">${faq ? "Save FAQ" : "Add FAQ"}</button>`,
+    `${fld("m_fq", "Question", faq?.question, "text", 'maxlength="300"')}<div class="field"><label for="m_fa">Answer shown to the customer</label><textarea class="textarea w-full resize-y" id="m_fa" rows="5" maxlength="5000">${safe(faq?.answer || "")}</textarea></div><div class="field"><label for="m_fk">Keywords</label><input class="input w-full" id="m_fk" type="text" value="${safe(keywords)}" maxlength="1000" placeholder="e.g. crayfish, craylings" aria-describedby="m_fk_hint"><p class="muted mt-1.5 text-xs" id="m_fk_hint">Separate keywords with commas. The assistant matches customer questions against these.</p></div><fieldset class="mt-5 rounded-box border border-base-300 p-4"><legend class="px-1 text-sm font-medium">Link (optional)</legend><div class="field-grid">${fld("m_flabel", "Button text", faq?.link?.label, "text", 'maxlength="80" placeholder="e.g. View Setups"')}${fld("m_fhref", "Page", faq?.link?.href, "text", 'maxlength="500" placeholder="e.g. /shop"')}</div><p class="muted mt-2 text-xs">Shown as a button under the answer. Use a page on this website, starting with /. Leave both empty for no link.</p></fieldset><label class="check-row mt-4"><input class="checkbox checkbox-primary checkbox-sm mt-0.5" type="checkbox" id="m_factive" ${!faq || faq.active === true ? "checked" : ""}><span>Active: the assistant can use this answer</span></label>`,
+    `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="faqSaveButton" onclick="saveFaq('${faq ? safe(faq._id) : ""}')">${faq ? "Save FAQ" : "Add FAQ"}</button>`,
+    true,
   );
 }
 
@@ -3818,57 +3912,68 @@ async function saveFaq(id) {
     .filter(Boolean);
   const answer = V("m_fa");
   const active = document.getElementById("m_factive")?.checked ?? true;
+  const linkLabel = V("m_flabel");
+  const linkHref = V("m_fhref");
   if (!question || !keywords.length || !answer) {
     toast("Question, keywords and answer are all required.");
     return;
   }
+  if (Boolean(linkLabel) !== Boolean(linkHref)) {
+    toast("Fill in both the link button text and the link page, or leave both empty.");
+    return;
+  }
+  if (linkHref && (!linkHref.startsWith("/") || linkHref.startsWith("//"))) {
+    toast("The link page must be a page on this website, such as /shop.");
+    return;
+  }
+  const payload = { question, keywords, answer, active };
+  // A new FAQ without a link leaves it out; an edit with empty fields removes it.
+  if (linkLabel && linkHref) payload.link = { label: linkLabel, href: linkHref };
+  else if (id) payload.link = null;
 
   faqSaving = true;
+  setButtonBusy("faqSaveButton", true, "Saving…");
   try {
-    const result = await faqApiRequest(
+    await faqApiRequest(
       id ? `/api/admin/faqs/${encodeURIComponent(id)}` : "/api/admin/faqs",
       {
         method: id ? "PATCH" : "POST",
-        body: JSON.stringify({ question, keywords, answer, active }),
+        body: JSON.stringify(payload),
       },
     );
-    if (id) {
-      faqs = faqs.map((faq) => (faq._id === id ? result.faq : faq));
-    } else {
-      faqs.unshift(result.faq);
-    }
-    faqsLoaded = true;
-    faqLoadError = "";
     closeModal();
-    toast(id ? "FAQ updated." : "FAQ added.");
+    toast(id ? "FAQ updated. The assistant uses the new answer right away." : "FAQ added. The assistant can use it right away.");
     faqSaving = false;
-    render();
+    // Reload so the list, counts and filters match the database.
+    reloadFaqs();
   } catch (error) {
     toast(error instanceof Error ? error.message : "Unable to save FAQ.");
+    setButtonBusy("faqSaveButton", false);
   } finally {
     faqSaving = false;
   }
 }
 
+/** Activates or deactivates an FAQ. Inactive FAQs are not used by the assistant. */
 async function toggleFaq(id, active) {
   if (faqSaving) return;
   faqSaving = true;
+  refreshFaqList();
   try {
-    const result = await faqApiRequest(
+    await faqApiRequest(
       `/api/admin/faqs/${encodeURIComponent(id)}`,
       {
         method: "PATCH",
         body: JSON.stringify({ active }),
       },
     );
-    faqs = faqs.map((faq) => (faq._id === id ? result.faq : faq));
-    toast(active ? "FAQ activated." : "FAQ deactivated.");
-    faqSaving = false;
-    render();
+    toast(active ? "FAQ activated. The assistant can use it again." : "FAQ deactivated. The assistant will no longer use it.");
   } catch (error) {
     toast(error instanceof Error ? error.message : "Unable to update FAQ.");
   } finally {
     faqSaving = false;
+    // Reload so the counts and the Active / Inactive filter stay correct.
+    reloadFaqs();
   }
 }
 
@@ -3881,18 +3986,17 @@ async function deleteFaq(id) {
   });
   if (!confirmed || faqSaving) return;
   faqSaving = true;
+  refreshFaqList();
   try {
     await faqApiRequest(`/api/admin/faqs/${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
-    faqs = faqs.filter((faq) => faq._id !== id);
-    toast("FAQ deleted.");
-    faqSaving = false;
-    render();
+    toast("FAQ deleted. The assistant will no longer use it.");
   } catch (error) {
     toast(error instanceof Error ? error.message : "Unable to delete FAQ.");
   } finally {
     faqSaving = false;
+    reloadFaqs();
   }
 }
 
@@ -4080,14 +4184,49 @@ if (chatClose && chatBox) {
     if (event.key === "Escape") chatClose.click();
   });
 }
-function appendChatBubble(container, message, isUser = false, link = null) {
+/**
+ * A highlight from the assistant: part of the answer shown as a bold link
+ * to an outside page (for example the farm's Facebook page in the default
+ * reply). Only https links to text that is really in the answer are used.
+ */
+function chatHighlightLink(message, highlight) {
+  if (
+    !highlight ||
+    typeof highlight.text !== "string" ||
+    !highlight.text ||
+    typeof highlight.href !== "string" ||
+    !message.includes(highlight.text)
+  ) {
+    return null;
+  }
+  try {
+    const url = new URL(highlight.href);
+    if (url.protocol !== "https:") return null;
+    const anchor = document.createElement("a");
+    anchor.href = url.href;
+    anchor.target = "_blank";
+    anchor.rel = "noopener noreferrer";
+    anchor.className = "font-semibold text-primary underline underline-offset-2 hover:no-underline";
+    anchor.textContent = highlight.text;
+    return anchor;
+  } catch {
+    return null;
+  }
+}
+function appendChatBubble(container, message, isUser = false, link = null, highlight = null) {
   const row = document.createElement("div");
   row.className = isUser ? "chat chat-end" : "chat chat-start";
   const bubble = document.createElement("div");
   bubble.className = isUser
     ? "chat-bubble chat-bubble-primary text-sm whitespace-pre-line"
     : "chat-bubble bg-base-100 text-base-content text-sm whitespace-pre-line";
-  bubble.textContent = message;
+  const anchor = isUser ? null : chatHighlightLink(message, highlight);
+  if (anchor) {
+    const at = message.indexOf(highlight.text);
+    bubble.append(message.slice(0, at), anchor, message.slice(at + highlight.text.length));
+  } else {
+    bubble.textContent = message;
+  }
   row.append(bubble);
   if (!isUser && link) {
     const safeLink =
@@ -4141,7 +4280,7 @@ if (chatForm) {
       ) {
         throw new Error("Chatbot request failed.");
       }
-      appendChatBubble(body, result.answer, false, result.link);
+      appendChatBubble(body, result.answer, false, result.link, result.highlight);
     } catch (error) {
       const errorName = error instanceof Error ? error.name : "UnknownError";
       console.error("ARC Assistant request failed:", errorName);
