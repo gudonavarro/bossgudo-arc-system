@@ -3307,7 +3307,7 @@ function customerStatsCards() {
 function customerRow(c) {
   const s = c.stats;
   const inactive = c.isActive ? "" : '<span class="badge badge-soft badge-error badge-xs ml-1">Inactive</span>';
-  return `<tr><td data-label="Customer"><strong>${safe(c.name)}</strong>${inactive}<span class="block text-xs text-base-content/65">Joined ${safe(joinedDate(c.createdAt))}</span></td><td data-label="Contact">${safe(c.phoneNumber || "—")}<span class="block text-xs text-base-content/65">${safe(c.email || "—")}</span></td><td data-label="Service bookings">${s.serviceBookings}</td><td data-label="Visits">${s.visits}</td><td data-label="Completed">${s.completedBookings}</td><td data-label="Type"><span class="badge badge-soft badge-sm ${c.isRepeat ? "badge-success" : "badge-neutral"}">${c.isRepeat ? "Repeat customer" : "Regular / new"}</span></td></tr>`;
+  return `<tr><td data-label="Customer"><strong>${safe(c.name)}</strong>${inactive}<span class="block text-xs text-base-content/65">Joined ${safe(joinedDate(c.createdAt))}</span></td><td data-label="Contact">${safe(c.phoneNumber || "—")}<span class="block text-xs text-base-content/65">${safe(c.email || "—")}</span></td><td data-label="Service bookings">${s.serviceBookings}</td><td data-label="Visits">${s.visits}</td><td data-label="Completed">${s.completedBookings}</td><td data-label="Type"><span class="badge badge-soft badge-sm ${c.isRepeat ? "badge-success" : "badge-neutral"}">${c.isRepeat ? "Repeat customer" : "Regular / new"}</span></td><td data-label="Manage"><button class="btn btn-xs" onclick="viewCustomer('${safe(c._id)}')">${icon("eye", "size-3.5")}View</button></td></tr>`;
 }
 function customersTableHtml() {
   if (adminCustomerState === "error") {
@@ -3320,8 +3320,44 @@ function customersTableHtml() {
   const emptyText = narrowed ? "No customers match your search or filter." : "No customers have registered yet.";
   const rows = adminCustomerList.length
     ? adminCustomerList.map(customerRow).join("")
-    : `<tr><td colspan="6" class="py-10 text-center text-base-content/65">${emptyText}</td></tr>`;
-  return `<div class="overflow-x-auto"><table class="table table-sm data-table"><thead><tr><th>Customer</th><th>Contact</th><th>Service bookings</th><th>Visits</th><th>Completed</th><th>Type</th></tr></thead><tbody>${rows}</tbody></table></div>${pagerMarkup(adminCustomerTotal, cPage, "setCPage")}`;
+    : `<tr><td colspan="7" class="py-10 text-center text-base-content/65">${emptyText}</td></tr>`;
+  return `<div class="overflow-x-auto"><table class="table table-sm data-table"><thead><tr><th>Customer</th><th>Contact</th><th>Service bookings</th><th>Visits</th><th>Completed</th><th>Type</th><th>Manage</th></tr></thead><tbody>${rows}</tbody></table></div>${pagerMarkup(adminCustomerTotal, cPage, "setCPage")}`;
+}
+function customerServiceHistoryRow(b) {
+  const date = b.serviceDate ? fmtDate(String(b.serviceDate).slice(0, 10)) : "—";
+  return `<div class="summary-line"><span>${safe(b.reference)} · ${safe(b.packageName)} · ${safe(date)}</span><strong class="flex flex-wrap justify-end gap-1"><span class="badge badge-soft badge-sm ${bookingClass(b.bookingStatus)}">${safe(b.bookingStatus)}</span><span class="badge badge-soft badge-sm ${payClass(b.paymentStatus)}">${safe(b.paymentStatus)}</span></strong></div>`;
+}
+function customerVisitHistoryRow(v) {
+  const date = v.visitDate ? fmtDate(String(v.visitDate).slice(0, 10)) : "—";
+  const visitors = `${v.visitorCount} visitor${v.visitorCount === 1 ? "" : "s"}`;
+  return `<div class="summary-line"><span>${safe(v.reference)} · ${safe(date)} · ${visitors}</span><strong><span class="badge badge-soft badge-sm ${visitStatusClass(v.status)}">${safe(v.status)}</span></strong></div>`;
+}
+/** Shows a customer's details and booking history from the server. */
+async function viewCustomer(id) {
+  const close = '<button class="btn" onclick="closeModal()">Close</button>';
+  openModal("Customer details", "", '<div class="space-y-3" aria-busy="true"><span class="sr-only" role="status">Loading customer…</span><div class="skeleton h-6"></div><div class="skeleton h-6"></div><div class="skeleton h-24"></div></div>', close, true);
+  try {
+    const result = await bookingApiRequest(`/api/admin/customers/${encodeURIComponent(id)}`);
+    const c = result.customer;
+    const s = c.stats;
+    const services = result.serviceBookings || [];
+    const visits = result.visits || [];
+    const status = c.isActive
+      ? '<span class="badge badge-soft badge-success badge-sm">Active</span>'
+      : '<span class="badge badge-soft badge-error badge-sm">Inactive</span>';
+    const lastBooking = s.lastBookingAt ? joinedDate(s.lastBookingAt) : "No bookings yet";
+    const servicesMarkup = services.length ? services.map(customerServiceHistoryRow).join("") : '<p class="muted text-sm">No service bookings yet.</p>';
+    const visitsMarkup = visits.length ? visits.map(customerVisitHistoryRow).join("") : '<p class="muted text-sm">No farm visits yet.</p>';
+    const body = `<div class="grid gap-3 sm:grid-cols-4">${[
+      ["Service bookings", s.serviceBookings],
+      ["Completed services", s.completedBookings],
+      ["Farm visits", s.visits],
+      ["Total paid", money(s.totalPaid)],
+    ].map(([label, value]) => `<div class="rounded-box border border-base-300 p-3"><p class="text-xs text-base-content/65">${label}</p><p class="mt-1 text-lg font-semibold">${value}</p></div>`).join("")}</div><h4 class="modal-section">Contact</h4><div class="summary-line"><span>Contact number</span><strong>${safe(c.phoneNumber || "—")}</strong></div><div class="summary-line"><span>Email</span><strong>${safe(c.email || "—")}</strong></div><div class="summary-line"><span>Registered</span><strong>${safe(joinedDate(c.createdAt))}</strong></div><div class="summary-line"><span>Last booking</span><strong>${safe(lastBooking)}</strong></div><div class="summary-line"><span>Account</span><strong>${status}</strong></div><h4 class="modal-section">Service bookings (${s.serviceBookings})</h4>${servicesMarkup}<h4 class="modal-section">Farm visits (${s.visits})</h4>${visitsMarkup}`;
+    openModal(safe(c.name), c.isRepeat ? "Repeat customer" : "Customer", body, close, true);
+  } catch (error) {
+    openModal("Customer details", "", `<p role="alert">${safe(error instanceof Error ? error.message : "Unable to load this customer.")}</p>`, close);
+  }
 }
 function adminCustomers() {
   const filters = CUSTOMER_FILTERS.map(customerFilterButton).join("");

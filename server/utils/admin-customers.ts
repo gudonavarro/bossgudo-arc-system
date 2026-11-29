@@ -266,6 +266,69 @@ async function customerSummary(User: CustomerModel, now = new Date()) {
   };
 }
 
+/** The most bookings and visits returned in one customer's history. */
+const HISTORY_LIMIT = 50;
+
+type HistoryModel = { find: Model<unknown>["find"] };
+
+/**
+ * A customer's service bookings and farm visits, newest date first. Only
+ * the fields the admin history needs are read.
+ */
+async function customerBookingHistory(
+  { ServiceBooking, VisitationBooking }: { ServiceBooking: HistoryModel; VisitationBooking: HistoryModel },
+  id: string,
+) {
+  const customerId = new Types.ObjectId(id);
+  const [services, visits] = await Promise.all([
+    ServiceBooking.find(
+      { customer_id: customerId },
+      {
+        reference: 1,
+        serviceType: 1,
+        "packageSnapshot.name": 1,
+        serviceDate: 1,
+        bookingStatus: 1,
+        paymentStatus: 1,
+        totalAmount: 1,
+        paidAmount: 1,
+        createdAt: 1,
+      },
+    )
+      .sort({ serviceDate: -1, _id: -1 })
+      .limit(HISTORY_LIMIT)
+      .lean(),
+    VisitationBooking.find(
+      { customer_id: customerId },
+      { reference: 1, visitDate: 1, visitType: 1, visitorCount: 1, status: 1, createdAt: 1 },
+    )
+      .sort({ visitDate: -1, _id: -1 })
+      .limit(HISTORY_LIMIT)
+      .lean(),
+  ]);
+  return {
+    serviceBookings: (services as Record<string, any>[]).map((booking) => ({
+      reference: booking.reference,
+      serviceType: booking.serviceType,
+      packageName: booking.packageSnapshot?.name ?? booking.serviceType,
+      serviceDate: booking.serviceDate,
+      bookingStatus: booking.bookingStatus,
+      paymentStatus: booking.paymentStatus,
+      totalAmount: decimalToNumber(booking.totalAmount) ?? 0,
+      paidAmount: decimalToNumber(booking.paidAmount) ?? 0,
+      createdAt: booking.createdAt ?? null,
+    })),
+    visits: (visits as Record<string, any>[]).map((visit) => ({
+      reference: visit.reference,
+      visitDate: visit.visitDate,
+      visitType: visit.visitType,
+      visitorCount: visit.visitorCount,
+      status: visit.status,
+      createdAt: visit.createdAt ?? null,
+    })),
+  };
+}
+
 /** One customer with totals, or null when no customer has this id. */
 async function findCustomer(User: CustomerModel, id: string) {
   const [row] = await User.aggregate([
@@ -279,9 +342,11 @@ async function findCustomer(User: CustomerModel, id: string) {
 export {
   CUSTOMER_FIELDS,
   CUSTOMER_FILTERS,
+  HISTORY_LIMIT,
   REPEAT_CUSTOMER_COMPLETED,
   buildCustomerFilterMatch,
   buildCustomerSearchMatch,
+  customerBookingHistory,
   customerSummary,
   findCustomer,
   listCustomers,

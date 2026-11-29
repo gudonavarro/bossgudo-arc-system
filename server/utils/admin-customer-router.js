@@ -2,6 +2,7 @@ import express from "express";
 import { createRequire } from "node:module";
 import {
   CUSTOMER_FILTERS,
+  customerBookingHistory,
   customerSummary,
   findCustomer,
   listCustomers,
@@ -73,13 +74,18 @@ function createAdminCustomerRouter() {
     if (!OBJECT_ID_PATTERN.test(request.params.id)) {
       return response.status(400).json({ error: "Invalid customer id." });
     }
-    const { User } = request.customerModels;
+    const { User, ServiceBooking, VisitationBooking } = request.customerModels;
     try {
       const customer = await findCustomer(User, request.params.id);
       if (!customer) {
         return response.status(404).json({ error: "Customer not found." });
       }
-      return response.status(200).json({ customer });
+      // Booking history is only read for an existing customer account.
+      const history = await customerBookingHistory(
+        { ServiceBooking, VisitationBooking },
+        request.params.id,
+      );
+      return response.status(200).json({ customer, ...history });
     } catch (error) {
       return handleRouteError(response, error, "Admin customer lookup");
     }

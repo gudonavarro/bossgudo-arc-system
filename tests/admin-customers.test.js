@@ -9,6 +9,7 @@ const {
   CUSTOMER_FILTERS,
   buildCustomerFilterMatch,
   buildCustomerSearchMatch,
+  customerBookingHistory,
   customerSummary,
   findCustomer,
   listCustomers,
@@ -136,4 +137,31 @@ test("findCustomer looks up a customer by id and never an admin", async () => {
   assert.equal(missing, null);
   assert.equal(String(match._id), String(id));
   assert.equal(match.role, "customer");
+});
+
+test("customerBookingHistory returns a customer's bookings and visits, newest first", async () => {
+  const id = new mongoose.Types.ObjectId();
+  const calls = [];
+  const model = (rows) => ({
+    find: (filter, projection) => {
+      const query = { sort: (order) => { calls.push({ filter, projection, order }); return query; }, limit: (n) => { calls.at(-1).limit = n; return query; }, lean: async () => rows };
+      return query;
+    },
+  });
+  const history = await customerBookingHistory(
+    {
+      ServiceBooking: model([{ reference: "SB-1", serviceType: "Pond Package", packageSnapshot: { name: "Pond Starter" }, serviceDate: new Date("2027-01-02"), bookingStatus: "Confirmed", paymentStatus: "Unpaid", totalAmount: mongoose.Types.Decimal128.fromString("6500.00"), paidAmount: mongoose.Types.Decimal128.fromString("0.00") }]),
+      VisitationBooking: model([{ reference: "VS-1", visitDate: new Date("2027-01-03"), visitType: "Regular", visitorCount: 2, status: "Confirmed" }]),
+    },
+    String(id),
+  );
+  assert.equal(history.serviceBookings[0].packageName, "Pond Starter");
+  assert.equal(history.serviceBookings[0].totalAmount, 6500);
+  assert.equal(history.visits[0].visitorCount, 2);
+  for (const call of calls) {
+    assert.equal(String(call.filter.customer_id), String(id));
+    assert.equal(call.limit, 50);
+    assert.equal(Object.values(call.order)[0], -1);
+  }
+  assert.equal("customerEmail" in calls[0].projection, false, "history does not re-read contact details");
 });
