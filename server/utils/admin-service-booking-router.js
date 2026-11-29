@@ -7,6 +7,7 @@ import {
 } from "../models/service-booking";
 import { pipeline } from "node:stream/promises";
 import { depositFor, fromCents, parseAmountInput, toCents } from "./money";
+import { releaseDate } from "./date-availability";
 import {
   RECEIPT_CONTENT_TYPES,
   findReceiptFile,
@@ -19,6 +20,7 @@ import {
   bookingIdentifierFilter,
   derivePaymentStatus,
   escapeRegExp,
+  getErrorName,
   handleRouteError,
   paginationMeta,
   parseCalendarDate,
@@ -134,9 +136,10 @@ async function paymentsByBooking(Payment, bookingIds) {
 }
 
 /**
- * Allowed administrator-driven booking status transitions. "Confirmed" is
- * normally set automatically when the initial deposit is verified; a manual
- * move to "Confirmed" still requires the deposit to be verified.
+ * Allowed administrator-driven booking status transitions. New bookings are
+ * "Confirmed" automatically on submission; "Pending" and "Approved" remain
+ * for bookings made before that. Starting the service ("Ongoing") requires
+ * the initial deposit to be verified.
  */
 const BOOKING_STATUS_TRANSITIONS = Object.freeze({
   Pending: ["Approved", "Rejected", "Cancelled"],
@@ -180,14 +183,30 @@ function assertStatusTransition(booking, nextStatus) {
       "Review the payment awaiting verification before closing this booking.",
     );
   }
-  if (nextStatus === "Confirmed") {
+  if (nextStatus === "Confirmed" || nextStatus === "Ongoing") {
     const { deposit, paid } = bookingCents(booking);
     if (paid < deposit) {
       throw new HttpError(
         409,
-        "A booking is confirmed only after its initial deposit is verified.",
+        nextStatus === "Ongoing"
+          ? "Verify the initial deposit before starting the service."
+          : "A booking is confirmed only after its initial deposit is verified.",
       );
     }
+  }
+}
+
+/** Frees the date of a rejected or cancelled booking for other customers. */
+async function releaseBookingDate(AvailableDate, booking) {
+  try {
+    await releaseDate(AvailableDate, {
+      bookingKind: "service",
+      date: booking.serviceDate,
+      bookingId: booking._id,
+    });
+  } catch (error) {
+    // The status change is already saved; the admin can reopen the date.
+    console.error("Releasing a cancelled booking's date failed:", getErrorName(error));
   }
 }
 
@@ -391,7 +410,7 @@ function createAdminServiceBookingRouter() {
       return response.status(400).json({ error: validation.error });
     }
 
-    const { ServiceBooking } = request.bookingModels;
+    const { ServiceBooking, AvailableDate } = request.bookingModels;
     const { status, note } = validation.value;
     try {
       const booking = await ServiceBooking.findOne(identifierFilter);
@@ -410,6 +429,7 @@ function createAdminServiceBookingRouter() {
       // Optimistic concurrency rejects the save if the booking changed
       // since it was read (for example, a concurrent payment verification).
       await booking.save();
+      if (CLOSING_STATUSES.has(status)) await releaseBookingDate(AvailableDate, booking);
       return response.status(200).json({ booking: serializeBooking(booking, AUDIT_VIEW) });
     } catch (error) {
       return handleRouteError(response, error, "Booking status update");

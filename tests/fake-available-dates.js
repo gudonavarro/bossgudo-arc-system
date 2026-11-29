@@ -41,6 +41,11 @@ function createFakeAvailableDates(initial = []) {
 
   return {
     records,
+    async exists(filter) {
+      await tick();
+      const found = records.find((r) => matches(r, filter));
+      return found ? { _id: found._id ?? 1 } : null;
+    },
     async create(doc) {
       await tick();
       if (exists(doc.date, doc.bookingKind)) throw duplicateKeyError();

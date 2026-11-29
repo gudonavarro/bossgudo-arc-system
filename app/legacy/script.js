@@ -711,10 +711,15 @@ function customerBookingByRef(ref) {
   return customerBookings.find((x) => x.ref === ref) || null;
 }
 
-/* Customer-facing lifecycle for server bookings. Booking status: Approved
-   (accepted on submission) -> Confirmed (50% deposit verified) -> Ongoing ->
-   Completed. Payment status: Unpaid -> Verification Pending -> Partially Paid
-   -> Paid, with Rejected when a receipt is not verified. */
+/* Customer-facing lifecycle for server bookings. Booking status: Confirmed
+   (automatically on submission; the date is reserved) -> Ongoing ->
+   Completed. Older bookings may still be Approved until their deposit is
+   verified. Payment status: Unpaid -> Verification Pending -> Partially
+   Paid -> Paid, with Rejected when a receipt is not verified. Booking
+   status and payment verification are separate. */
+function depositPaid(b) {
+  return Number(b.paidAmount || 0) >= Number(b.deposit);
+}
 function customerStage(b) {
   if (["Rejected", "Cancelled"].includes(b.booking)) return -1;
   if (["Confirmed", "Ongoing"].includes(b.booking)) return 1;
@@ -728,8 +733,8 @@ function customerCanPay(b) {
   if (b.payment === "Verification Pending") return null;
   if (["Pending", "Rejected", "Cancelled"].includes(b.booking)) return null;
   if (
-    b.booking === "Approved" &&
-    Number(b.paidAmount || 0) < Number(b.deposit) &&
+    ["Approved", "Confirmed"].includes(b.booking) &&
+    !depositPaid(b) &&
     ["Unpaid", "Rejected"].includes(b.payment)
   )
     return "deposit";
@@ -749,6 +754,8 @@ const CLOSED_BOOKING_MESSAGES = new Map([
   ["Cancelled", "This booking was cancelled. The 50% down payment is non-refundable under the booking policy."],
 ]);
 /** Messages for open bookings with no receipt under review. */
+const CONFIRMED_AWAITING_DEPOSIT_MESSAGE =
+  "Your booking is confirmed and your date is reserved. Pay the 50% down payment to complete your booking.";
 const OPEN_BOOKING_MESSAGES = new Map([
   ["Approved", "Your booking has been accepted. Pay the 50% down payment to reserve your date."],
   ["Confirmed", "Your booking is confirmed and your date is reserved. After the service is done, the owner will add any delivery fee and you can pay the remaining balance here."],
@@ -758,7 +765,7 @@ function receiptReviewMessage(b) {
   if (b.payment === "Verification Pending")
     return b.proof?.target === "balance"
       ? "Your balance receipt is being checked against the GCash transaction. You will get an update here once it is verified."
-      : "Your 50% down payment receipt is being checked against the GCash transaction. Your booking is confirmed once the owner verifies it.";
+      : "Your 50% down payment receipt is being checked against the GCash transaction. Your booking is confirmed and your date stays reserved while the owner verifies it.";
   if (b.payment === "Rejected")
     return `The owner could not verify your last receipt${optionalText(": ", b.proof?.rejectionReason)}. Please check the details and resubmit.`;
   return "";
@@ -773,6 +780,7 @@ function customerMessage(b) {
   const message =
     CLOSED_BOOKING_MESSAGES.get(b.booking) ||
     receiptReviewMessage(b) ||
+    (b.booking === "Confirmed" && !depositPaid(b) ? CONFIRMED_AWAITING_DEPOSIT_MESSAGE : "") ||
     OPEN_BOOKING_MESSAGES.get(b.booking);
   if (message) return message;
   return b.booking === "Completed" ? completedBookingMessage(b) : "";
@@ -855,7 +863,7 @@ function sessionCustomerName() {
 }
 
 /* ---------- booking lifecycle helpers ---------- */
-/* Booking status: Pending -> Confirmed (automatic when the 50% down payment is verified) -> Completed (service done).
+/* Booking status: Confirmed (automatic on submission) -> Ongoing -> Completed (service done).
    Payment status: Awaiting Deposit / Pending Verification -> Partially Paid -> (after delivery fee) Pending Verification -> Paid. */
 function bookingClass(s) {
   if (["Confirmed", "Completed"].includes(s)) return "badge-success";
@@ -872,8 +880,9 @@ function payClass(p) {
 }
 /**
  * The owner's next step for a server booking. Actions map to backend
- * transitions: Approved -> Confirmed happens when the deposit is verified,
- * Confirmed -> Ongoing -> Completed are owner steps, then the delivery fee.
+ * transitions: bookings are Confirmed on submission; once the deposit is
+ * verified, Confirmed -> Ongoing -> Completed are owner steps, then the
+ * delivery fee.
  */
 function nextAction(b) {
   if (["Rejected", "Cancelled"].includes(b.booking))
@@ -886,6 +895,13 @@ function nextAction(b) {
           : "Verify down payment",
       fn: `reviewPayment('${b.ref}')`,
       cls: "btn-primary",
+    };
+  if (b.booking === "Confirmed" && !depositPaid(b))
+    return {
+      wait:
+        b.payment === "Rejected"
+          ? "Waiting for corrected receipt"
+          : "Waiting for down payment",
     };
   if (b.booking === "Confirmed")
     return {
@@ -1561,7 +1577,7 @@ function reviewStep() {
 function paymentStep() {
   let p = currentPricing();
   const rows = `<div class="summary-line"><span>Package</span><strong>${safe(selectedPackageName())}</strong></div><div class="summary-line"><span>Total service price</span><strong>${money(p.total)}</strong></div>`;
-  return `<h2 class="step-title">Payment</h2><p class="muted">Pay the 50% down payment in GCash, then upload your receipt. Your booking and receipt are submitted together, and your booking is confirmed once the owner verifies your payment.</p><div class="mt-5">${gcashDetailsMarkup(rows, p.deposit, "Open GCash, scan the QR or use the account details above, and pay the exact amount. After the transfer succeeds, upload your receipt below and submit.")}</div><div class="tile mt-5">${receiptUploadMarkup("Your booking is submitted together with this receipt. The owner checks the receipt against the actual GCash transaction.")}${pendingBookingNotice()}${FORM_ERROR_MARKUP}<div class="wizard-actions"><button class="btn" onclick="wizardStep=4;render()">${icon("arrow-left")}Back</button><button class="btn btn-primary" id="submitBookingButton" onclick="submitBooking()">${icon("upload")}Submit Booking and Receipt</button></div></div>`;
+  return `<h2 class="step-title">Payment</h2><p class="muted">Pay the 50% down payment in GCash, then upload your receipt. Your booking and receipt are submitted together. Your booking is confirmed and your date is reserved as soon as you submit; the owner then verifies your payment.</p><div class="mt-5">${gcashDetailsMarkup(rows, p.deposit, "Open GCash, scan the QR or use the account details above, and pay the exact amount. After the transfer succeeds, upload your receipt below and submit.")}</div><div class="tile mt-5">${receiptUploadMarkup("Your booking is submitted together with this receipt. The owner checks the receipt against the actual GCash transaction.")}${pendingBookingNotice()}${FORM_ERROR_MARKUP}<div class="wizard-actions"><button class="btn" onclick="wizardStep=4;render()">${icon("arrow-left")}Back</button><button class="btn btn-primary" id="submitBookingButton" onclick="submitBooking()">${icon("upload")}Submit Booking and Receipt</button></div></div>`;
 }
 function booking() {
   if (!loggedIn) {
@@ -1588,7 +1604,7 @@ function visitSuccess() {
   );
 }
 function visitStatusClass(s) {
-  if (["Booked", "Approved", "Completed"].includes(s)) return "badge-success";
+  if (["Confirmed", "Booked", "Approved", "Completed"].includes(s)) return "badge-success";
   if (["Declined", "Cancelled"].includes(s)) return "badge-error";
   return "badge-warning";
 }
@@ -1774,7 +1790,7 @@ function shop() {
   const cards = status ? "" : act.map(pkgCardPublic).join("") + pkgCardCustom();
   const pricing = [
     ["ruler", "Custom pond price", `Width × length × ${money(pondRatePerSqmPerLayer)} per m² per layer, plus ${money(filtrationEstimate)} if filtration is selected.`],
-    ["smartphone", "50% down payment", "You pay 50% when you book. Your booking is confirmed once the owner verifies that payment."],
+    ["smartphone", "50% down payment", "You pay 50% when you book. Your booking is confirmed when you submit it, and the owner verifies the payment."],
     ["truck", "Delivery & balance", "After the service is done, the owner adds any Lalamove delivery fee and you pay the remaining balance."],
   ];
   const pricingMarkup = pricing
@@ -1954,7 +1970,7 @@ function serviceBookingPayload(details) {
 }
 function pendingBookingNotice() {
   if (!pendingServiceBooking) return "";
-  return `<div class="notice mt-4">Booking <strong>${safe(pendingServiceBooking.reference)}</strong> has been saved and accepted. Submit your receipt below to finish. Your 50% down payment is <strong>${money(r2(pendingServiceBooking.depositAmount - pendingServiceBooking.paidAmount))}</strong>.</div>`;
+  return `<div class="notice mt-4">Booking <strong>${safe(pendingServiceBooking.reference)}</strong> has been saved and confirmed, and your date is reserved. Submit your receipt below to finish. Your 50% down payment is <strong>${money(r2(pendingServiceBooking.depositAmount - pendingServiceBooking.paidAmount))}</strong>.</div>`;
 }
 function resetServiceWizard() {
   pendingServiceBooking = null;
@@ -2041,7 +2057,7 @@ function success() {
   return resultPanel(
     "circle-check",
     "Booking submitted",
-    "Your booking has been accepted. Your receipt is now waiting for the owner to verify it against the actual GCash transaction. Your booking is <strong>confirmed once your 50% down payment is verified</strong>, and you will see the update in My Bookings.",
+    "Your booking is <strong>confirmed</strong> and your date is reserved. Your receipt is now waiting for the owner to verify it against the actual GCash transaction, and you will see the update in My Bookings.",
     details,
     actions,
   );
@@ -2546,9 +2562,12 @@ function sumMoney(values) {
   return r2(values.reduce((sum, value) => sum + Number(value || 0), 0));
 }
 function adminMoneyFigures() {
-  const committed = adminServiceBookings.filter((b) => COMMITTED_BOOKING_STATUSES.has(b.booking));
+  // Committed money counts bookings whose deposit has been verified.
+  const committed = adminServiceBookings.filter(
+    (b) => COMMITTED_BOOKING_STATUSES.has(b.booking) && depositPaid(b),
+  );
   const awaitingDeposit = adminServiceBookings.filter(
-    (b) => ["Pending", "Approved"].includes(b.booking) && Number(b.paidAmount || 0) < Number(b.deposit),
+    (b) => ["Pending", "Approved", "Confirmed"].includes(b.booking) && !depositPaid(b),
   );
   return {
     received: sumMoney(verifiedPaymentRows().map((row) => row.payment.amount)),
@@ -2577,7 +2596,7 @@ function adminOverview() {
       (v) => v.type === "Special" && v.status === "Pending Review",
     ),
     upcomingV = adminVisitations.filter(
-      (v) => ["Booked", "Approved"].includes(v.status) && v.date >= TODAY_ISO,
+      (v) => ["Confirmed", "Booked", "Approved"].includes(v.status) && v.date >= TODAY_ISO,
     ),
     // Confirmed services from today on, plus services already in progress.
     upcomingB = adminServiceBookings.filter(
@@ -2665,7 +2684,7 @@ function bookingMatches(b) {
     case "action":
       return !!nextAction(b).fn;
     case "pending":
-      return ["Pending", "Approved"].includes(b.booking);
+      return ["Pending", "Approved", "Confirmed"].includes(b.booking) && !depositPaid(b);
     case "confirmed":
       return ["Confirmed", "Ongoing"].includes(b.booking);
     case "completed":
@@ -2735,7 +2754,7 @@ function adminBookings() {
     ["closed", "Cancelled / Rejected"],
   ];
   const filters = F.map(bookingFilterButton).join("");
-  return `<section class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">Package bookings</h2><p class="muted text-xs">Approved → Confirmed (when the down payment is verified) → Ongoing → Completed (service done) → balance paid</p></div></div><div class="admin-toolbar">${searchField("Search ref, customer, package, location…", bSearch, "bSearch=this.value;bPage=1;refreshBookingTable()", "Search bookings")}<div role="tablist" class="tabs tabs-box tabs-sm overflow-x-auto" aria-label="Filter bookings">${filters}</div></div><div id="bkHost">${bookingTableHtml()}</div></section><div class="notice mt-4 flex items-start gap-2">${icon("info", "size-4 mt-0.5 text-primary")}<span>The buttons in <strong>Next step</strong> walk you through each booking. The customer sees a status update each time you verify a payment, complete the service or add a delivery fee.</span></div>`;
+  return `<section class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">Package bookings</h2><p class="muted text-xs">Confirmed on submission (date reserved) → down payment verified → Ongoing → Completed (service done) → balance paid</p></div></div><div class="admin-toolbar">${searchField("Search ref, customer, package, location…", bSearch, "bSearch=this.value;bPage=1;refreshBookingTable()", "Search bookings")}<div role="tablist" class="tabs tabs-box tabs-sm overflow-x-auto" aria-label="Filter bookings">${filters}</div></div><div id="bkHost">${bookingTableHtml()}</div></section><div class="notice mt-4 flex items-start gap-2">${icon("info", "size-4 mt-0.5 text-primary")}<span>The buttons in <strong>Next step</strong> walk you through each booking. The customer sees a status update each time you verify a payment, complete the service or add a delivery fee.</span></div>`;
 }
 function bookingFilterButton(filter) {
   const active = bFilter === filter[0];
@@ -2839,7 +2858,8 @@ function adminPayments() {
 }
 /** What verifying this payment would do, per the backend's rules. */
 function paymentReviewOutcome(b, payment) {
-  if (payment.paymentTarget !== "balance") return "Booking becomes Confirmed";
+  if (payment.paymentTarget !== "balance")
+    return b.booking === "Approved" ? "Booking becomes Confirmed" : "Down payment is recorded";
   return Number(payment.amount) >= Number(b.balance)
     ? "Payment becomes Paid"
     : "Payment stays Partially Paid";
@@ -2983,7 +3003,7 @@ function adminVisits() {
 }
 function matchesVisitFilter(visit) {
   if (vFilter === "upcoming") {
-    return ["Booked", "Approved"].includes(visit.status);
+    return ["Confirmed", "Booked", "Approved"].includes(visit.status);
   }
   if (vFilter === "completed") return visit.status === "Completed";
   if (vFilter === "cancelled") return visit.status === "Cancelled";
@@ -2998,7 +3018,7 @@ function visitTableRow(visit) {
   return `<tr><td data-label="Reference"><strong>${visit.ref}</strong><span class="block text-xs text-base-content/65">Submitted ${safe(visit.submittedAt)}</span></td><td data-label="Visitor">${safe(visit.name)}<span class="block text-xs text-base-content/65">${safe(visit.email)}</span><span class="block text-xs text-base-content/65">${safe(visit.phone)}</span></td><td data-label="Farm">${safe(visit.farm || "—")}</td><td data-label="Visit date" class="whitespace-nowrap">${fmtDate(visit.date, true)}</td><td data-label="Visitors">${visit.visitors}</td><td data-label="Type">${typeLabel}</td><td data-label="Status"><span class="badge badge-soft badge-sm ${visitStatusClass(visit.status)}">${safe(visit.status)}</span></td><td data-label="Manage"><div class="flex flex-wrap gap-1">${visitManageButtons(visit)}</div></td></tr>`;
 }
 function visitManageButtons(visit) {
-  const statusActions = ["Booked", "Approved"].includes(visit.status)
+  const statusActions = ["Confirmed", "Booked", "Approved"].includes(visit.status)
     ? `<button class="btn btn-primary btn-xs" onclick="updateVisit('${visit.ref}','Completed')">Mark completed</button><button class="btn btn-ghost btn-xs text-error" onclick="updateVisit('${visit.ref}','Cancelled')">Cancel</button>`
     : "";
   return `<button class="btn btn-xs" onclick="adminViewVisit('${visit.ref}')">${icon("eye", "size-3.5")}View</button>${statusActions}`;

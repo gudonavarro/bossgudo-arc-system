@@ -4,8 +4,10 @@ import {
   VISITATION_STATUSES,
   VISIT_TYPES,
 } from "../models/visitation-booking";
+import { releaseDate, reserveDate } from "./date-availability";
 import {
   HttpError,
+  getErrorName,
   OBJECT_ID_PATTERN,
   bookingIdentifierFilter,
   escapeRegExp,
@@ -31,14 +33,15 @@ const MAX_SEARCH_LENGTH = 100;
 
 /**
  * Administrator visitation transitions, matching the dashboard workflow:
- * special-date requests are approved or declined; booked or approved visits
- * are completed or cancelled.
+ * special-date requests are approved or declined; confirmed or approved
+ * visits are completed or cancelled. "Booked" is the confirmed status of
+ * visits made before visits were confirmed automatically.
  */
 const VISITATION_TRANSITIONS = Object.freeze({
   Approved: ["Pending Review"],
   Declined: ["Pending Review"],
-  Completed: ["Booked", "Approved"],
-  Cancelled: ["Booked", "Approved"],
+  Completed: ["Confirmed", "Booked", "Approved"],
+  Cancelled: ["Confirmed", "Booked", "Approved"],
 });
 const REVIEW_STATUSES = new Set(["Approved", "Declined"]);
 
@@ -187,12 +190,26 @@ function createAdminVisitationBookingRouter() {
       return response.status(400).json({ error: validation.error });
     }
 
-    const { VisitationBooking } = request.visitationModels;
+    const { VisitationBooking, AvailableDate } = request.visitationModels;
     const { status, note } = validation.value;
     const allowedFrom = VISITATION_TRANSITIONS[status];
     const adminId = request.authUser.id;
     const now = new Date();
+    let reservation = null;
+    let reservationKept = false;
     try {
+      // Approving a special-date request reserves its date first, so it
+      // cannot be approved for a date another booking already holds. The
+      // admin's approval may take a date the farm had closed.
+      if (status === "Approved") {
+        const pending = await VisitationBooking.findOne({ ...identifierFilter, status: { $in: allowedFrom } })
+          .select("visitDate")
+          .lean();
+        if (pending) {
+          reservation = { bookingKind: "visit", date: pending.visitDate, bookingId: pending._id };
+          await reserveDate(AvailableDate, { ...reservation, allowClosed: true });
+        }
+      }
       // The status condition makes the transition atomic: a concurrent or
       // repeated request cannot apply a change from a stale status.
       const update = {
@@ -217,6 +234,22 @@ function createAdminVisitationBookingRouter() {
         .populate("customer_id", CUSTOMER_FIELDS)
         .populate("reviewedBy", STAFF_FIELDS)
         .lean();
+      reservationKept = Boolean(visit);
+      if (!visit && reservation) {
+        await releaseDate(AvailableDate, reservation);
+      }
+      if (visit && status === "Cancelled") {
+        try {
+          await releaseDate(AvailableDate, {
+            bookingKind: "visit",
+            date: new Date(visit.visitDate),
+            bookingId: visit._id,
+          });
+        } catch (releaseError) {
+          // The cancellation is saved; the admin can reopen the date.
+          console.error("Releasing a cancelled visit's date failed:", getErrorName(releaseError));
+        }
+      }
       if (!visit) {
         const existing = await VisitationBooking.findOne(identifierFilter)
           .select("status")
@@ -229,6 +262,10 @@ function createAdminVisitationBookingRouter() {
       }
       return response.status(200).json({ visit: serializeVisitation(visit, AUDIT_VIEW) });
     } catch (error) {
+      // Undo a reservation made for an approval that did not go through.
+      if (reservation && !reservationKept) {
+        await releaseDate(AvailableDate, reservation).catch(() => {});
+      }
       return handleRouteError(response, error, "Visitation status update");
     }
   });

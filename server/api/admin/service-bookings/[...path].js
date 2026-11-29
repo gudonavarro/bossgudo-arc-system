@@ -3,6 +3,7 @@ import express from "express";
 import { getSessionModel } from "../../../models/session";
 import { getUserModel } from "../../../models/user";
 import { getServiceBookingModel } from "../../../models/service-booking";
+import { getAvailableDateModel } from "../../../models/available-date";
 import { getPaymentModel } from "../../../models/payment";
 import { createAuthCollections } from "../../../utils/auth-collections";
 import { connectMongoose } from "../../../utils/mongoose";
@@ -31,6 +32,7 @@ export default defineEventHandler(async (event) => {
       connection,
       ServiceBooking: getServiceBookingModel(connection),
       Payment: getPaymentModel(connection),
+      AvailableDate: getAvailableDateModel(connection),
     };
   } catch (error) {
     const errorName = error instanceof Error ? error.name : "UnknownError";

@@ -1,6 +1,6 @@
 import type { Model, Types } from "mongoose";
 import type { AvailableDate, AvailableDateStatus, BookingKind } from "../models/available-date";
-import { HttpError, isDuplicateKeyError } from "./service-booking";
+import { HttpError, getErrorName, isDuplicateKeyError } from "./service-booking";
 
 /**
  * Date availability for the booking calendars.
@@ -106,6 +106,29 @@ async function releaseDate(
 }
 
 /**
+ * Reserves the date, then runs `save` to store the booking. If the booking
+ * cannot be saved, the date is released again, so a failed submission never
+ * leaves a date blocked. `bookingId` must be the _id the booking is saved with.
+ */
+async function saveWithReservedDate<T>(
+  AvailableDate: AvailableDateModel,
+  reservation: { bookingKind: BookingKind; date: Date; bookingId: Types.ObjectId; allowClosed?: boolean },
+  save: () => Promise<T>,
+): Promise<T> {
+  await reserveDate(AvailableDate, reservation);
+  try {
+    return await save();
+  } catch (error) {
+    try {
+      await releaseDate(AvailableDate, reservation);
+    } catch (releaseError) {
+      console.error("Releasing a date after a failed booking failed:", getErrorName(releaseError));
+    }
+    throw error;
+  }
+}
+
+/**
  * Opens or closes a date for an admin. A booked date cannot be changed: the
  * filter skips Booked records, so the upsert's insert hits the unique index
  * and fails instead of overwriting the booking.
@@ -182,6 +205,7 @@ export {
   listUnavailableDates,
   releaseDate,
   reserveDate,
+  saveWithReservedDate,
   setDateAvailability,
   startOfBusinessToday,
   toIsoDate,
