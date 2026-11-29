@@ -1,7 +1,10 @@
 import { Schema, type Connection, type Model, type Types } from "mongoose";
 
 const VISIT_TYPES = Object.freeze(["Regular", "Special"] as const);
+// "Confirmed" is set automatically when a regular visit is booked; "Booked"
+// is kept for visits made before that.
 const VISITATION_STATUSES = Object.freeze([
+  "Confirmed",
   "Booked",
   "Pending Review",
   "Approved",

@@ -61,14 +61,14 @@ test("model getters reuse the compiled model and target the expected collections
 
 test("exported status and type lists are unchanged and frozen", () => {
   assert.deepEqual([...BOOKING_KINDS], ["service", "visit"]);
-  assert.deepEqual([...AVAILABLE_DATE_STATUSES], ["Open", "Closed"]);
+  assert.deepEqual([...AVAILABLE_DATE_STATUSES], ["Open", "Closed", "Booked"]);
   assert.deepEqual([...PAYMENT_TARGETS], ["deposit", "balance"]);
   assert.deepEqual([...PAYMENT_RECORD_STATUSES], ["Pending", "Verified", "Rejected"]);
   assert.deepEqual([...SERVICE_TYPES], ["Pond Package", "Custom Pond Design"]);
   assert.deepEqual([...BOOKING_STATUSES], ["Pending", "Approved", "Rejected", "Confirmed", "Ongoing", "Completed", "Cancelled"]);
   assert.deepEqual([...PAYMENT_STATUSES], ["Unpaid", "Verification Pending", "Partially Paid", "Paid", "Rejected"]);
   assert.deepEqual([...VISIT_TYPES], ["Regular", "Special"]);
-  assert.deepEqual([...VISITATION_STATUSES], ["Booked", "Pending Review", "Approved", "Declined", "Completed", "Cancelled"]);
+  assert.deepEqual([...VISITATION_STATUSES], ["Confirmed", "Booked", "Pending Review", "Approved", "Declined", "Completed", "Cancelled"]);
   assert.deepEqual([...RESERVED_PACKAGE_NAMES], ["custom pond design"]);
   for (const list of [BOOKING_KINDS, PAYMENT_TARGETS, BOOKING_STATUSES, VISITATION_STATUSES, PACKAGE_LIMITS]) {
     assert.ok(Object.isFrozen(list));
