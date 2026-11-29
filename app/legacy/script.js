@@ -3873,8 +3873,8 @@ function openFaqForm(id) {
   openModal(
     faq ? "Edit FAQ" : "Add FAQ",
     "",
-    `${fld("m_fq", "Question", faq?.question, "text", 'maxlength="300"')}${fld("m_fk", "Keywords (comma-separated)", keywords, "text", 'maxlength="1000" placeholder="e.g. crayfish, craylings"')}<div class="field"><label for="m_fa">Predefined answer shown to the customer</label><textarea class="textarea w-full" id="m_fa" maxlength="5000" style="min-height:120px">${safe(faq?.answer || "")}</textarea></div><label class="check-row"><input class="checkbox checkbox-primary checkbox-sm mt-0.5" type="checkbox" id="m_factive" ${faq?.active === false ? "" : "checked"}><span>Active and available to customers</span></label>`,
-    `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveFaq('${faq ? safe(faq._id) : ""}')">${faq ? "Save FAQ" : "Add FAQ"}</button>`,
+    `${fld("m_fq", "Question", faq?.question, "text", 'maxlength="300"')}${fld("m_fk", "Keywords (comma-separated)", keywords, "text", 'maxlength="1000" placeholder="e.g. crayfish, craylings"')}<div class="field"><label for="m_fa">Predefined answer shown to the customer</label><textarea class="textarea w-full" id="m_fa" maxlength="5000" style="min-height:120px">${safe(faq?.answer || "")}</textarea></div><div class="field-grid">${fld("m_flabel", "Link button text (optional)", faq?.link?.label, "text", 'maxlength="80" placeholder="e.g. View Setups"')}${fld("m_fhref", "Link page (optional)", faq?.link?.href, "text", 'maxlength="500" placeholder="e.g. /shop"')}</div><p class="muted -mt-2 mb-3 text-xs">Shown as a button under the answer. Use a page on this website, starting with /.</p><label class="check-row"><input class="checkbox checkbox-primary checkbox-sm mt-0.5" type="checkbox" id="m_factive" ${faq?.active === false ? "" : "checked"}><span>Active and available to customers</span></label>`,
+    `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="faqSaveButton" onclick="saveFaq('${faq ? safe(faq._id) : ""}')">${faq ? "Save FAQ" : "Add FAQ"}</button>`,
   );
 }
 
@@ -3887,33 +3887,43 @@ async function saveFaq(id) {
     .filter(Boolean);
   const answer = V("m_fa");
   const active = document.getElementById("m_factive")?.checked ?? true;
+  const linkLabel = V("m_flabel");
+  const linkHref = V("m_fhref");
   if (!question || !keywords.length || !answer) {
     toast("Question, keywords and answer are all required.");
     return;
   }
+  if (Boolean(linkLabel) !== Boolean(linkHref)) {
+    toast("Fill in both the link button text and the link page, or leave both empty.");
+    return;
+  }
+  if (linkHref && (!linkHref.startsWith("/") || linkHref.startsWith("//"))) {
+    toast("The link page must be a page on this website, such as /shop.");
+    return;
+  }
+  const payload = { question, keywords, answer, active };
+  // A new FAQ without a link leaves it out; an edit with empty fields removes it.
+  if (linkLabel && linkHref) payload.link = { label: linkLabel, href: linkHref };
+  else if (id) payload.link = null;
 
   faqSaving = true;
+  setButtonBusy("faqSaveButton", true, "Saving…");
   try {
-    const result = await faqApiRequest(
+    await faqApiRequest(
       id ? `/api/admin/faqs/${encodeURIComponent(id)}` : "/api/admin/faqs",
       {
         method: id ? "PATCH" : "POST",
-        body: JSON.stringify({ question, keywords, answer, active }),
+        body: JSON.stringify(payload),
       },
     );
-    if (id) {
-      faqs = faqs.map((faq) => (faq._id === id ? result.faq : faq));
-    } else {
-      faqs.unshift(result.faq);
-    }
-    faqsLoaded = true;
-    faqLoadError = "";
     closeModal();
-    toast(id ? "FAQ updated." : "FAQ added.");
+    toast(id ? "FAQ updated. The assistant uses the new answer right away." : "FAQ added. The assistant can use it right away.");
     faqSaving = false;
-    render();
+    // Reload so the list, counts and filters match the database.
+    reloadFaqs();
   } catch (error) {
     toast(error instanceof Error ? error.message : "Unable to save FAQ.");
+    setButtonBusy("faqSaveButton", false);
   } finally {
     faqSaving = false;
   }

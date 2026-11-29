@@ -6,7 +6,7 @@ const test = require("node:test");
 const { createJiti } = require("jiti");
 
 const jiti = createJiti(__filename);
-const { createFaqRouter, validateFaqInput } = jiti(
+const { createFaqRouter, validateFaqInput, validateLink } = jiti(
   "../server/utils/faq-router.js",
 );
 const adminId = "111111111111111111111111";
@@ -46,6 +46,15 @@ function createFaqApp({
           };
         },
       };
+    },
+    async exists(filter) {
+      queryCalls.push({ operation: "exists", filter });
+      const found = faqRecords.find(
+        (faq) =>
+          filter.question.test(faq.question) &&
+          (!filter._id || faq._id.toString() !== filter._id.$ne),
+      );
+      return found ? { _id: found._id } : null;
     },
     async aggregate() {
       if (findError) throw findError;
@@ -294,7 +303,7 @@ test("validates FAQ content and removes duplicate keywords", () => {
 });
 
 test("creates FAQs with server-controlled audit fields", async () => {
-  const { app, token, createCalls } = createFaqApp();
+  const { app, token, createCalls } = createFaqApp({ faqRecords: [] });
   const response = await request(app)
     .post("/api/admin/faqs")
     .set("Cookie", `bossgudo_session=${token}`)
@@ -431,4 +440,64 @@ test("deletes existing FAQs and handles invalid or missing IDs", async () => {
     .set("Cookie", `bossgudo_session=${emptyApp.token}`)
     .expect(404)
     .expect({ error: "FAQ not found." });
+});
+
+test("FAQ links must be a page on this website", () => {
+  assert.deepEqual(validateLink({ label: " View Setups ", href: " /shop " }).value, { label: "View Setups", href: "/shop" });
+  assert.deepEqual(validateLink(null).value, null);
+  for (const href of ["//evil.example", "https://evil.example", "javascript:alert(1)", "shop", "/a b", "/a\b", "/a\bb", "/a\u007f", ""]) {
+    assert.ok(validateLink({ label: "Go", href }).error, JSON.stringify(href));
+  }
+  assert.ok(validateLink({ label: "", href: "/shop" }).error);
+  assert.ok(validateLink({ label: "x".repeat(81), href: "/shop" }).error);
+  assert.ok(validateLink("/shop").error);
+  assert.ok(validateFaqInput({ question: "Q", answer: "A", keywords: ["k"], link: { label: "Go", href: "https://x.example" } }).error);
+  assert.deepEqual(
+    validateFaqInput({ link: null }, { partial: true }).value,
+    { link: null },
+    "an edit can remove the link",
+  );
+});
+
+test("creating or renaming to an existing question is refused", async () => {
+  const { app, token, createCalls, updateCalls } = createFaqApp({
+    faqRecords: [createFaq(), createFaq({ _id: "bbbbbbbbbbbbbbbbbbbbbbbb", question: "Where is the farm?" })],
+  });
+  const created = await request(app)
+    .post("/api/admin/faqs")
+    .set("Cookie", `bossgudo_session=${token}`)
+    .send({ question: "  how MUCH   crayfish? ", keywords: ["crayfish"], answer: "Another answer." })
+    .expect(409);
+  assert.match(created.body.error, /already exists/);
+  assert.equal(createCalls.length, 0);
+
+  await request(app)
+    .patch("/api/admin/faqs/bbbbbbbbbbbbbbbbbbbbbbbb")
+    .set("Cookie", `bossgudo_session=${token}`)
+    .send({ question: "How much crayfish?" })
+    .expect(409);
+  assert.equal(updateCalls.length, 0);
+
+  // Saving an FAQ with its own question is not a duplicate.
+  await request(app)
+    .patch(`/api/admin/faqs/${faqId}`)
+    .set("Cookie", `bossgudo_session=${token}`)
+    .send({ question: "How much crayfish?", answer: "Updated." })
+    .expect(200);
+});
+
+test("creates and edits an FAQ link", async () => {
+  const { app, token, createCalls, updateCalls } = createFaqApp();
+  await request(app)
+    .post("/api/admin/faqs")
+    .set("Cookie", `bossgudo_session=${token}`)
+    .send({ question: "Pond setups?", keywords: ["setup"], answer: "See the shop.", link: { label: "View Setups", href: "/shop" } })
+    .expect(201);
+  assert.deepEqual(createCalls[0].link, { label: "View Setups", href: "/shop" });
+  await request(app)
+    .patch(`/api/admin/faqs/${faqId}`)
+    .set("Cookie", `bossgudo_session=${token}`)
+    .send({ link: null })
+    .expect(200);
+  assert.equal(updateCalls[0].update.$set.link, null);
 });

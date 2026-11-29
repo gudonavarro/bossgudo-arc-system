@@ -11,6 +11,10 @@ const { createAuthenticationMiddleware } = require(
 );
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
 const MAX_SEARCH_LENGTH = 100;
+// A page on this website, such as /shop. The chatbot only shows links like
+// this, so other addresses (other sites, javascript: and so on) are refused.
+// eslint-disable-next-line no-control-regex -- control characters are refused on purpose
+const SITE_PATH_PATTERN = /^\/(?!\/)[^\s\\\u0000-\u001f\u007f]*$/;
 
 function getErrorName(error) {
   return error instanceof Error ? error.name : "UnknownError";
@@ -78,6 +82,39 @@ function parseFaqListQuery(query) {
   return { value: { search, status } };
 }
 
+/** Optional link shown with the answer: a label and a page on this site. */
+function validateLink(link) {
+  if (link === null) return { value: null };
+  if (!link || typeof link !== "object" || Array.isArray(link)) {
+    return { error: "Link must have a label and a page address." };
+  }
+  const label = typeof link.label === "string" ? link.label.trim() : "";
+  const href = typeof link.href === "string" ? link.href.trim() : "";
+  if (!label || label.length > 80) {
+    return { error: "Link label is required and must be at most 80 characters." };
+  }
+  if (!href || href.length > 500 || !SITE_PATH_PATTERN.test(href)) {
+    return { error: "Link must be a page on this website, such as /shop." };
+  }
+  return { value: { label, href } };
+}
+
+function escapeRegExp(text) {
+  return text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+}
+
+/**
+ * True when another FAQ already has this question (ignoring letter case and
+ * extra spaces), so the same question is not saved twice.
+ */
+async function hasDuplicateQuestion(faqModel, question, excludeId) {
+  const words = question.trim().split(/\s+/).map(escapeRegExp);
+  const filter = { question: new RegExp(`^\\s*${words.join("\\s+")}\\s*$`, "i") };
+  if (excludeId) filter._id = { $ne: excludeId };
+  return Boolean(await faqModel.exists(filter));
+}
+const DUPLICATE_QUESTION_MESSAGE = "An FAQ with this question already exists. Edit that FAQ instead.";
+
 function validateFaqInput(body, { partial = false } = {}) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return { error: "Provide FAQ details." };
@@ -101,6 +138,11 @@ function validateFaqInput(body, { partial = false } = {}) {
       return { error: "Active must be a boolean." };
     }
     value.active = body.active;
+  }
+  if (body.link !== undefined) {
+    const link = validateLink(body.link);
+    if (link.error) return link;
+    value.link = link.value;
   }
   if (partial && Object.keys(value).length === 0) {
     return { error: "Provide at least one FAQ field to update." };
@@ -167,6 +209,9 @@ function createFaqRouter() {
     }
 
     try {
+      if (await hasDuplicateQuestion(request.faqModel, validation.value.question)) {
+        return response.status(409).json({ error: DUPLICATE_QUESTION_MESSAGE });
+      }
       const faq = await request.faqModel.create({
         ...validation.value,
         createdBy: request.authUser.id,
@@ -195,6 +240,12 @@ function createFaqRouter() {
     }
 
     try {
+      if (
+        validation.value.question &&
+        (await hasDuplicateQuestion(request.faqModel, validation.value.question, id))
+      ) {
+        return response.status(409).json({ error: DUPLICATE_QUESTION_MESSAGE });
+      }
       const faq = await request.faqModel.findByIdAndUpdate(
         id,
         {
@@ -247,4 +298,10 @@ function createFaqRouter() {
   return router;
 }
 
-export { createFaqRouter, parseFaqListQuery, validateFaqInput };
+export {
+  createFaqRouter,
+  hasDuplicateQuestion,
+  parseFaqListQuery,
+  validateFaqInput,
+  validateLink,
+};
