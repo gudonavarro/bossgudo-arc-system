@@ -37,7 +37,7 @@ async function submit() {
 </script>
 
 <template>
-  <AuthLayout label="Reset password form">
+  <AuthLayout even-columns :show-photo="false" label="Reset password form">
     <div class="mb-6">
       <span class="mb-4 grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
         <AppIcon name="lock" />

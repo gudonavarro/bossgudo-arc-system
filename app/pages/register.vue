@@ -99,7 +99,7 @@ function clearFieldError(field: RegistrationField) {
 </script>
 
 <template>
-  <AuthLayout with-header label="Create account form">
+  <AuthLayout with-header even-columns :show-photo="false" label="Create account form">
     <div class="mb-6">
       <h1 class="text-2xl font-semibold tracking-tight">Create account</h1>
       <p class="mt-1 text-sm text-base-content/65">Register to submit and track your bookings.</p>

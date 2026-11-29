@@ -60,7 +60,7 @@ function changeEmail() {
 </script>
 
 <template>
-  <AuthLayout label="Forgot password form">
+  <AuthLayout even-columns :show-photo="false" label="Forgot password form">
     <div class="mb-6">
       <span class="mb-4 grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
         <AppIcon :name="step === 'request' ? 'mail' : 'shield-check'" />
