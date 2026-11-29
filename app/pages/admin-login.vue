@@ -50,6 +50,7 @@ async function submit() {
 <template>
   <AuthLayout
     variant="admin"
+    even-columns
     label="Administrator login form"
     eyebrow="Administrator portal"
     heading="Farm operations, in one place."
