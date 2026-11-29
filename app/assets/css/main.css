@@ -334,6 +334,10 @@
   .cal-day.is-unavailable[role="button"] {
     @apply cursor-pointer no-underline hover:bg-error/20;
   }
+  /* Admin calendar only: a date held by a booking. */
+  .cal-day.is-booked {
+    @apply cursor-not-allowed border border-info/30 bg-info/10 font-semibold text-info;
+  }
   .cal-day.is-selected {
     @apply border-primary bg-primary text-primary-content hover:bg-primary;
   }
@@ -351,6 +355,9 @@
   }
   .cal-dot.is-unavailable {
     @apply bg-error/40;
+  }
+  .cal-dot.is-booked {
+    @apply bg-info/40;
   }
 
   /* Package cards */

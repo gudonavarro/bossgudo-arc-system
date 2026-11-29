@@ -39,10 +39,16 @@ const TODAY = new Date(new Date().setHours(0, 0, 0, 0)),
   TODAY_ISO = localIsoDate(TODAY),
   TOMORROW_ISO = localIsoDate(new Date(TODAY.getTime() + 36 * 60 * 60 * 1000)),
   DAYNAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/* Closed and booked dates for each calendar, loaded from the server
+   (loadAvailability). Each map goes from YYYY-MM-DD to { status, ... } where
+   status is "Closed" (closed by the admin) or "Booked" (holds a booking). */
 const blockedDates = {
-  service: new Set(["2026-11-07", "2026-11-15", "2026-11-22"]),
-  visit: new Set(["2026-11-14", "2026-11-28"]),
+  service: new Map(),
+  visit: new Map(),
 };
+let availabilityState = "idle",
+  availabilityError = "",
+  availabilityBusy = false;
 const NO_REFUND_POLICY =
   "Payments for a service booking, including the 50% down payment, are non-refundable once the booking is submitted.";
 
@@ -415,6 +421,31 @@ async function loadServicePackages() {
     packageCatalogError = error instanceof Error ? error.message : "Packages could not be loaded.";
   }
   if (["home", "shop", "booking"].includes(page)) render();
+}
+/**
+ * Loads closed and booked dates. The admin dashboard gets the booking
+ * details as well; customers only see which dates they cannot pick.
+ */
+async function loadAvailability() {
+  if (availabilityState === "loading") return;
+  availabilityState = "loading";
+  availabilityError = "";
+  const path = page === "admin" ? "/api/admin/available-dates" : "/api/available-dates";
+  try {
+    const result = await bookingApiRequest(path);
+    for (const kind of ["service", "visit"]) {
+      blockedDates[kind] = new Map((result[kind] || []).map((entry) => [entry.date, entry]));
+    }
+    availabilityState = "loaded";
+    // A date picked earlier may have been booked or closed since; ask the
+    // customer to pick again. A booking already saved keeps its own date.
+    if (selectedDate && !pendingServiceBooking && blockedDates.service.has(selectedDate)) selectedDate = "";
+    if (visitDate && visitMode !== "special" && blockedDates.visit.has(visitDate)) visitDate = "";
+  } catch (error) {
+    availabilityState = "error";
+    availabilityError = error instanceof Error ? error.message : "Calendar dates could not be loaded.";
+  }
+  if (page === "booking" || page === "admin") render();
 }
 /** Loading or error markup for package views; empty string once loaded. */
 function packageCatalogStatusMarkup() {
@@ -1126,6 +1157,10 @@ function syncPageChrome(nextPage) {
   if (nextPage === "admin" && adminPackagesState !== "loading") {
     adminPackagesState = "idle";
   }
+  // Opening the booking page or the dashboard refreshes calendar dates.
+  if (["booking", "admin"].includes(nextPage) && availabilityState !== "loading") {
+    availabilityState = "idle";
+  }
   // Opening a storefront page refreshes packages and prices from the server.
   if (["home", "shop", "booking"].includes(nextPage) && packageCatalogState !== "loading") {
     packageCatalogState = "idle";
@@ -1189,15 +1224,21 @@ function calendarDayHtml(day, kind, mode, selectedDateForKind) {
   const isWeekend = date.getDay() === 0 || date.getDay() === 6;
   const value = `${calYear}-${String(calMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   // Bookings must be for a future date; the server applies the same rule.
-  const isOpen = isWeekend && value > TODAY_ISO;
-  const isBlocked = blockedDates[kind].has(value);
+  // Nothing can be picked until the latest dates have loaded.
+  const isOpen = isWeekend && value > TODAY_ISO && availabilityState === "loaded";
+  const blocked = blockedDates[kind].get(value);
+  const isBlocked = Boolean(blocked);
+  const isBooked = blocked?.status === "Booked";
   let className = "cal-day";
   let attributes = "";
   let title = "Not selectable";
 
-  if (isOpen) className += isBlocked ? " is-unavailable" : " is-available";
-  if (mode === "admin" && isOpen) {
-    title = isBlocked ? "Closed. Click to reopen" : "Open. Click to close";
+  if (isOpen && mode === "admin" && isBooked) className += " is-booked";
+  else if (isOpen) className += isBlocked ? " is-unavailable" : " is-available";
+  if (mode === "admin" && isOpen && isBooked) {
+    title = `Booked${blocked.booking ? ` (${blocked.booking.reference})` : ""}. Cannot be changed`;
+  } else if (mode === "admin" && isOpen) {
+    title = isBlocked ? "Closed. Click to reopen" : "Available. Click to close";
     attributes = `onclick="toggleBlock('${kind}','${value}')"`;
   } else if (mode !== "admin" && isOpen && !isBlocked) {
     title = "Available";
@@ -1234,10 +1275,28 @@ function pickDate(kind, val) {
   }
   render();
 }
-function toggleBlock(kind, val) {
-  let s = blockedDates[kind];
-  if (s.has(val)) s.delete(val);
-  else s.add(val);
+/** Opens or closes a calendar date for the admin and saves it right away. */
+async function toggleBlock(kind, val) {
+  if (availabilityBusy) return;
+  const current = blockedDates[kind].get(val);
+  if (current?.status === "Booked") return;
+  const status = current?.status === "Closed" ? "Open" : "Closed";
+  availabilityBusy = true;
+  try {
+    await bookingApiRequest(`/api/admin/available-dates/${kind}/${val}`, {
+      method: "PUT",
+      body: JSON.stringify({ status }),
+    });
+    if (status === "Closed") blockedDates[kind].set(val, { date: val, status: "Closed", reason: "", booking: null });
+    else blockedDates[kind].delete(val);
+    toast(status === "Closed" ? `${fmtDate(val)} is now closed.` : `${fmtDate(val)} is open for bookings again.`);
+  } catch (error) {
+    toast(error instanceof Error ? error.message : "The date could not be updated.");
+    // Show what the server has now (for example, a date booked meanwhile).
+    availabilityState = "idle";
+  } finally {
+    availabilityBusy = false;
+  }
   render();
 }
 function setCalKind(k) {
@@ -1250,13 +1309,19 @@ function calendarBlock(kind, mode = "select") {
     { month: "long", year: "numeric" },
   );
   const legend = mode === "admin"
-    ? '<span><i class="cal-dot is-available"></i>Open</span><span><i class="cal-dot is-unavailable"></i>Closed</span><span><i class="cal-dot"></i>Not adjustable</span>'
+    ? '<span><i class="cal-dot is-available"></i>Available</span><span><i class="cal-dot is-booked"></i>Booked</span><span><i class="cal-dot is-unavailable"></i>Closed</span><span><i class="cal-dot"></i>Not adjustable</span>'
     : '<span><i class="cal-dot is-available"></i>Available</span><span><i class="cal-dot is-unavailable"></i>Unavailable</span><span><i class="cal-dot"></i>Not selectable</span>';
+  let status = "";
+  if (availabilityState === "error") {
+    status = `<div class="alert alert-error alert-soft mt-3 text-sm" role="alert">${icon("circle-alert", "size-4")}<span>${safe(availabilityError)}</span><button type="button" class="btn btn-xs" onclick="availabilityState='idle';render()">Try again</button></div>`;
+  } else if (availabilityState !== "loaded") {
+    status = '<p class="muted mt-3 text-sm" role="status">Loading available dates…</p>';
+  }
   const dayNames = DAYNAMES.map((name) =>
     `<div class="cal-dayname">${name}</div>`,
   ).join("");
   const calendarDays = calendarHtml(kind, mode);
-  return `<div class="cal"><div class="cal-head"><button type="button" class="btn btn-ghost btn-sm btn-square" onclick="changeMonth(-1)" aria-label="Previous month">${icon("chevron-left", "size-5")}</button><strong aria-live="polite">${monthLabel}</strong><button type="button" class="btn btn-ghost btn-sm btn-square" onclick="changeMonth(1)" aria-label="Next month">${icon("chevron-right", "size-5")}</button></div><div class="cal-grid">${dayNames}${calendarDays}</div><div class="cal-legend">${legend}</div></div>`;
+  return `<div class="cal"><div class="cal-head"><button type="button" class="btn btn-ghost btn-sm btn-square" onclick="changeMonth(-1)" aria-label="Previous month">${icon("chevron-left", "size-5")}</button><strong aria-live="polite">${monthLabel}</strong><button type="button" class="btn btn-ghost btn-sm btn-square" onclick="changeMonth(1)" aria-label="Next month">${icon("chevron-right", "size-5")}</button></div><div class="cal-grid">${dayNames}${calendarDays}</div><div class="cal-legend">${legend}</div>${status}</div>`;
 }
 function register() {
   return `<div class="panel auth-card"><div style="text-align:center"><h1 class="page-title">Create an account</h1><p class="muted">Register to submit and track bookings.</p></div><form id="registerForm"><div class="field"><label>Full name</label><input class="input w-full" id="regName" required placeholder="Your full name"></div><div class="field"><label>Email address</label><input class="input w-full" type="email" required placeholder="you@example.com"></div><div class="field"><label>Password</label><input class="input w-full" type="password" required minlength="6" placeholder="At least 6 characters"></div><button class="btn btn-primary">Create Account</button></form></div>`;
@@ -1743,6 +1808,7 @@ async function submitVisit() {
     });
     currentServerVisit = toCustomerVisit(visit);
     customerBookingsState = "idle";
+    availabilityState = "idle";
     successKind = "visit";
     bookingType = null;
     visitStep = 1;
@@ -1757,13 +1823,14 @@ async function submitVisit() {
     submitting = false;
     setButtonBusy("submitVisitButton", false);
     showFormError(error instanceof Error ? error.message : "Unable to submit your visitation.");
+    if (availabilityState !== "loading") availabilityState = "idle";
   }
 }
 function adminCalendar() {
   const kind = calKind;
-  const closedDates = [...blockedDates[kind]].sort((a, b) =>
-    a.localeCompare(b),
-  );
+  const dates = [...blockedDates[kind].values()].sort((a, b) => a.date.localeCompare(b.date));
+  const closedDates = dates.filter((entry) => entry.status === "Closed").map((entry) => entry.date);
+  const bookedDates = dates.filter((entry) => entry.status === "Booked");
   const tab = (value, label) =>
     `<button role="tab" class="tab ${kind === value ? "tab-active" : ""}" aria-selected="${kind === value}" onclick="setCalKind('${value}')">${label}</button>`;
   const closedMarkup = closedDates.length
@@ -1771,7 +1838,12 @@ function adminCalendar() {
       `<div class="summary-line"><span>${fmtDate(date)}</span><button class="btn btn-xs" onclick="toggleBlock('${kind}','${date}')">Reopen</button></div>`,
     ).join("")
     : '<p class="muted text-sm">No closed dates.</p>';
-  return `${sampleDataNotice("Closing or reopening dates here only changes this browser's view. It is not saved and does not change which dates the server accepts for bookings.")}<div class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">Calendar controls</h2><p class="muted text-sm">Open or close weekend dates. Customers can select only open dates.</p></div><div role="tablist" class="tabs tabs-box tabs-sm">${tab("service", "Package service calendar")}${tab("visit", "Visitation calendar")}</div></div><div class="cal-wrap p-4 sm:p-5">${calendarBlock(kind, "admin")}<div class="space-y-4"><div class="tile"><h3 class="tile-title">${icon("calendar-days", "size-4 text-primary")}Closed dates</h3>${closedMarkup}</div><div class="notice">Click a weekend date to close or reopen it. Past dates cannot be changed. Closing a date does not cancel existing bookings.</div></div></div></div>`;
+  const bookedMarkup = bookedDates.length
+    ? bookedDates.map((entry) =>
+      `<div class="summary-line"><span>${fmtDate(entry.date)}</span><strong>${entry.booking ? `${safe(entry.booking.reference)} · ${safe(entry.booking.customerName)}` : "Booked"}</strong></div>`,
+    ).join("")
+    : '<p class="muted text-sm">No booked dates.</p>';
+  return `<div class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">Calendar controls</h2><p class="muted text-sm">Open or close weekend dates. Customers can select only available dates.</p></div><div role="tablist" class="tabs tabs-box tabs-sm">${tab("service", "Package service calendar")}${tab("visit", "Visitation calendar")}</div></div><div class="cal-wrap p-4 sm:p-5">${calendarBlock(kind, "admin")}<div class="space-y-4"><div class="tile"><h3 class="tile-title">${icon("calendar-days", "size-4 text-primary")}Closed dates</h3>${closedMarkup}</div><div class="tile"><h3 class="tile-title">${icon("calendar-check", "size-4 text-primary")}Booked dates</h3>${bookedMarkup}</div><div class="notice">Click an available weekend date to close it, or a closed date to reopen it. Changes are saved right away and customers see them on the booking calendar. Booked dates cannot be changed; cancel the booking to free its date. Past dates cannot be changed.</div></div></div></div>`;
 }
 function pkgCardPublic(x) {
   const featured = x.featured ? `<span class="pkg-badge badge badge-accent gap-1">${icon("star", "size-3")}Most popular</span>` : "";
@@ -2002,6 +2074,8 @@ async function submitBooking() {
         body: JSON.stringify(serviceBookingPayload(details)),
       });
       pendingServiceBooking = created.booking;
+      // The date is now reserved; show it as taken on the next calendar view.
+      availabilityState = "idle";
     }
     let result;
     try {
@@ -2027,6 +2101,8 @@ async function submitBooking() {
     // Re-render only to show the saved-booking notice when one was created;
     // otherwise keep the page so the entered reference and file remain.
     showFormError(error instanceof Error ? error.message : "Unable to submit your booking.");
+    // The date may have been taken meanwhile; reload dates on the next view.
+    if (availabilityState !== "loading") availabilityState = "idle";
     const notice = document.getElementById("formError");
     if (pendingServiceBooking && notice && !document.querySelector("[data-pending-booking]")) {
       notice.insertAdjacentHTML(
@@ -2344,6 +2420,7 @@ async function loadAdminData() {
 }
 function reloadAdminData() {
   adminDataState = "idle";
+  if (availabilityState !== "loading") availabilityState = "idle";
   return loadAdminData();
 }
 function adminBookingByRef(ref) {
@@ -2494,11 +2571,18 @@ function admin() {
 function sampleDataNotice(detail) {
   return `<div class="alert alert-warning alert-soft mb-4 text-sm" role="note">${icon("triangle-alert", "size-5")}<span><strong>Sample data — not connected to the database.</strong> ${safe(detail)}</span></div>`;
 }
+function openAdminTab(tab) {
+  // Opening the calendar always shows the latest dates from the server.
+  if (tab === "calendar" && availabilityState !== "loading") availabilityState = "idle";
+  adminTab = tab;
+  render();
+  window.scrollTo({ top: 0 });
+}
 function adminTabMarkup(tab) {
   if (tab[0] === "g") return `<li class="menu-title mt-3 first:mt-0">${tab[1]}</li>`;
   const active = adminTab === tab[0];
   const countMarkup = tab[2] ? `<span class="badge badge-sm badge-warning ml-auto">${tab[2]}</span>` : "";
-  return `<li><button class="${active ? "menu-active" : ""}" ${active ? 'aria-current="page"' : ""} onclick="adminTab='${tab[0]}';render();window.scrollTo({top:0})">${icon(tab[3], "size-4")}<span>${tab[1]}</span>${countMarkup}</button></li>`;
+  return `<li><button class="${active ? "menu-active" : ""}" ${active ? 'aria-current="page"' : ""} onclick="openAdminTab('${tab[0]}')">${icon(tab[3], "size-4")}<span>${tab[1]}</span>${countMarkup}</button></li>`;
 }
 function statCard(label, value, iconName, opts = {}) {
   const tone = opts.tone || "primary";
@@ -3807,6 +3891,9 @@ function render() {
   }
   if (page === "admin" && adminTab === "catalog" && adminPackagesState === "idle") {
     void loadAdminPackages();
+  }
+  if ((page === "booking" || (page === "admin" && adminTab === "calendar")) && availabilityState === "idle") {
+    void loadAvailability();
   }
   renderCurrentPage();
   syncNavigationLinks();
