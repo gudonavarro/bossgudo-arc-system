@@ -75,7 +75,7 @@ async function reserveDate(
     const claimed = await AvailableDate.findOneAndUpdate( // NOSONAR: attempts must run in order
       { date, bookingKind, status: { $in: claimable } },
       { $set: booked },
-      { new: true },
+      { returnDocument: "after" },
     ).lean();
     if (claimed) return;
 
@@ -158,7 +158,7 @@ async function setDateAvailability(
     return await AvailableDate.findOneAndUpdate(
       { date, bookingKind, status: { $ne: "Booked" } },
       { $set: changes, $unset: { bookingId: 1 } },
-      { new: true, upsert: true, runValidators: true },
+      { returnDocument: "after", upsert: true, runValidators: true },
     ).lean();
   } catch (error) {
     if (isDuplicateKeyError(error)) {
