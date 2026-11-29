@@ -126,8 +126,44 @@ function closeModal() {
   if (modalReturnFocus && document.contains(modalReturnFocus)) modalReturnFocus.focus();
   modalReturnFocus = null;
 }
+/*
+ * Confirmation dialog (daisyUI modal), used instead of the browser's
+ * confirm(). It opens in its own layer above any open modal, so confirming
+ * inside a form (for example, removing a photo) keeps the form intact.
+ * Resolves true when the action is confirmed and false otherwise.
+ */
+let confirmResolver = null,
+  confirmReturnFocus = null;
+function confirmDialog(message, { title = "Are you sure?", confirmLabel = "Confirm", danger = false } = {}) {
+  answerConfirm(false);
+  confirmReturnFocus = document.activeElement;
+  const host = document.createElement("div");
+  host.id = "confirmHost";
+  host.innerHTML = `<div class="modal modal-open modal-bottom sm:modal-middle" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage"><div class="modal-box sm:max-w-md"><h3 id="confirmTitle" class="text-lg font-semibold leading-snug">${safe(title)}</h3><p id="confirmMessage" class="mt-2 text-sm leading-relaxed text-base-content/75">${safe(message)}</p><div class="modal-action"><button type="button" class="btn btn-ghost" onclick="answerConfirm(false)">Go back</button><button type="button" class="btn ${danger ? "btn-error" : "btn-primary"}" id="confirmOk" onclick="answerConfirm(true)">${safe(confirmLabel)}</button></div></div><div class="modal-backdrop" onclick="answerConfirm(false)"></div></div>`;
+  document.body.appendChild(host);
+  document.body.style.overflow = "hidden";
+  document.getElementById("confirmOk")?.focus();
+  return new Promise((resolve) => {
+    confirmResolver = resolve;
+  });
+}
+function answerConfirm(confirmed) {
+  const host = document.getElementById("confirmHost");
+  if (!host) return;
+  host.remove();
+  // Keep scrolling locked while a modal underneath is still open.
+  if (!document.getElementById("modalHost")?.firstElementChild) document.body.style.overflow = "";
+  if (confirmReturnFocus && document.contains(confirmReturnFocus)) confirmReturnFocus.focus();
+  confirmReturnFocus = null;
+  const resolve = confirmResolver;
+  confirmResolver = null;
+  resolve?.(confirmed);
+}
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closeModal();
+  if (e.key !== "Escape") return;
+  // Escape closes the confirmation first, then any modal under it.
+  if (document.getElementById("confirmHost")) answerConfirm(false);
+  else closeModal();
 });
 function fld(id, label, val, type = "text", attrs = "") {
   return `<div class="field"><label for="${id}">${label}</label><input class="input w-full" id="${id}" type="${type}" value="${safe(val ?? "")}" ${attrs}></div>`;
@@ -1281,6 +1317,14 @@ async function toggleBlock(kind, val) {
   const current = blockedDates[kind].get(val);
   if (current?.status === "Booked") return;
   const status = current?.status === "Closed" ? "Open" : "Closed";
+  if (status === "Closed") {
+    const calendar = kind === "visit" ? "farm visits" : "package services";
+    const confirmed = await confirmDialog(
+      `Customers will not be able to book ${fmtDate(val)} for ${calendar} until you reopen it.`,
+      { title: "Close this date?", confirmLabel: "Close date", danger: true },
+    );
+    if (!confirmed) return;
+  }
   availabilityBusy = true;
   try {
     await bookingApiRequest(`/api/admin/available-dates/${kind}/${val}`, {
@@ -2844,6 +2888,13 @@ function bookingFilterButton(filter) {
   const active = bFilter === filter[0];
   return `<button role="tab" class="tab whitespace-nowrap ${active ? "tab-active" : ""}" aria-selected="${active}" onclick="setBFilter('${filter[0]}')">${filter[1]}</button>`;
 }
+/** Confirm button for each booking status change. */
+const BOOKING_STATUS_ACTIONS = {
+  Ongoing: { confirmLabel: "Start service" },
+  Completed: { confirmLabel: "Mark completed" },
+  Rejected: { confirmLabel: "Reject booking", danger: true },
+  Cancelled: { confirmLabel: "Cancel booking", danger: true },
+};
 const BOOKING_STATUS_PROMPTS = {
   Ongoing: (ref) => `Start the service for booking ${ref}?`,
   Completed: (ref) =>
@@ -2858,7 +2909,11 @@ async function updateBooking(ref, status) {
   const b = adminBookingByRef(ref);
   const prompt = BOOKING_STATUS_PROMPTS[status];
   if (!b || !prompt || adminActionPending) return;
-  if (!confirm(prompt(ref))) return;
+  const confirmed = await confirmDialog(prompt(ref), {
+    title: "Update booking",
+    ...BOOKING_STATUS_ACTIONS[status],
+  });
+  if (!confirmed || adminActionPending) return;
   const done = await runAdminAction(
     () =>
       bookingApiRequest(`${adminBookingPath(ref)}/status`, {
@@ -3124,6 +3179,13 @@ function specialVisitCard(visit) {
   const reviewed = reviewedSummaryLine("Reviewed", visit.reviewedAt, visit.reviewerName);
   return `<article class="tile p-4"><div class="admin-header"><div class="min-w-0"><p class="muted text-xs">${visit.ref} · Submitted ${safe(visit.submittedAt)}</p><h3 class="mt-1 font-semibold">${fmtDate(visit.date, true)}</h3></div><span class="badge badge-soft ${visitStatusClass(visit.status)}">${safe(visit.status)}</span></div><div class="mt-2"><div class="summary-line"><span>Visitor</span><strong>${safe(visit.name)} · ${safe(visit.email)} · ${safe(visit.phone)}</strong></div><div class="summary-line"><span>Farm name</span><strong>${safe(visit.farm || "Not provided")}</strong></div><div class="summary-line"><span>Visitors</span><strong>${visit.visitors}</strong></div><div class="summary-line"><span>Reason</span><strong>${safe(visit.reason)}</strong></div>${reviewed}</div><div class="mt-4 flex flex-wrap gap-2">${reviewActions}<button class="btn btn-sm" onclick="adminViewVisit('${visit.ref}')">${icon("eye")}View</button></div></article>`;
 }
+/** Confirm button for each visit status change. */
+const VISIT_STATUS_ACTIONS = {
+  Approved: { confirmLabel: "Approve request" },
+  Declined: { confirmLabel: "Decline request", danger: true },
+  Completed: { confirmLabel: "Mark completed" },
+  Cancelled: { confirmLabel: "Cancel visit", danger: true },
+};
 const VISIT_STATUS_PROMPTS = {
   Approved: (ref) => `Approve special-date request ${ref}? The customer will see it as approved.`,
   Declined: (ref) => `Decline special-date request ${ref}?`,
@@ -3135,7 +3197,11 @@ async function updateVisit(ref, status) {
   const visit = adminVisitByRef(ref);
   const prompt = VISIT_STATUS_PROMPTS[status];
   if (!visit || !prompt || adminActionPending) return;
-  if (!confirm(prompt(ref))) return;
+  const confirmed = await confirmDialog(prompt(ref), {
+    title: "Update visit",
+    ...VISIT_STATUS_ACTIONS[status],
+  });
+  if (!confirmed || adminActionPending) return;
   await runAdminAction(
     () =>
       bookingApiRequest(`/api/admin/visitation-bookings/${encodeURIComponent(ref)}/status`, {
@@ -3266,7 +3332,7 @@ function saveCustomer(id) {
   closeModal();
   render();
 }
-function deleteCustomer(id) {
+async function deleteCustomer(id) {
   const c = customers.find((x) => x.id === id);
   if (!c) return;
   const s = custStats(c);
@@ -3281,7 +3347,12 @@ function deleteCustomer(id) {
     );
     return;
   }
-  if (!confirm("Delete customer " + c.name + "?")) return;
+  const confirmed = await confirmDialog(`Delete customer ${c.name}? This cannot be undone.`, {
+    title: "Delete customer?",
+    confirmLabel: "Delete customer",
+    danger: true,
+  });
+  if (!confirmed) return;
   customers = customers.filter((x) => x.id !== id);
   toast("Customer deleted.");
   render();
@@ -3526,8 +3597,13 @@ async function choosePackagePhoto(input) {
     showFormError(error instanceof Error ? error.message : "The photo could not be processed.");
   }
 }
-function removePackagePhoto() {
-  if (!confirm("Remove this photo? Customers will see the default placeholder.")) return;
+async function removePackagePhoto() {
+  const confirmed = await confirmDialog("Customers will see the default placeholder instead.", {
+    title: "Remove this photo?",
+    confirmLabel: "Remove photo",
+    danger: true,
+  });
+  if (!confirmed) return;
   const code = document.getElementById("modalHost").dataset.packageCode;
   const hadSaved = Boolean(code && adminPackageByCode(code)?.image);
   releasePackageFormPhoto();
@@ -3616,7 +3692,12 @@ async function togglePackage(code) {
   const prompt = x.active
     ? `Deactivate "${x.name}"? Customers will no longer be able to choose it. Existing bookings keep their package details and price.`
     : `Activate "${x.name}"? Customers will be able to choose it for new bookings.`;
-  if (!confirm(prompt)) return;
+  const confirmed = await confirmDialog(prompt, {
+    title: x.active ? "Deactivate package?" : "Activate package?",
+    confirmLabel: x.active ? "Deactivate" : "Activate",
+    danger: x.active,
+  });
+  if (!confirmed) return;
   await runPackageAction(
     () => bookingApiRequest(`${adminPackagePath(code)}/status`, { method: "PATCH", body: JSON.stringify({ status: next }) }),
     next === "Active" ? "Package is now available to customers." : "Package is now inactive.",
@@ -3813,7 +3894,12 @@ async function toggleFaq(id, active) {
 
 async function deleteFaq(id) {
   if (faqSaving || !faqs.some((faq) => faq._id === id)) return;
-  if (!confirm("Delete this FAQ?")) return;
+  const confirmed = await confirmDialog("The ARC Assistant will no longer use this answer.", {
+    title: "Delete this FAQ?",
+    confirmLabel: "Delete FAQ",
+    danger: true,
+  });
+  if (!confirmed || faqSaving) return;
   faqSaving = true;
   try {
     await faqApiRequest(`/api/admin/faqs/${encodeURIComponent(id)}`, {
