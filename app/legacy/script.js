@@ -179,58 +179,6 @@ function sel(id, label, opts, val, attrs = "") {
 }
 
 /* ---------- data ---------- */
-let customers = [
-  {
-    id: "C-001",
-    name: "Customer Account",
-    email: "customer@example.com",
-    phone: "09XX XXX XXXX",
-    address: "General Trias, Cavite",
-    notes: "",
-  },
-  {
-    id: "C-002",
-    name: "Alex Santos",
-    email: "",
-    phone: "09XX XXX XXXX",
-    address: "General Trias, Cavite",
-    notes: "",
-  },
-  {
-    id: "C-003",
-    name: "Jun Dela Cruz",
-    email: "jun@example.com",
-    phone: "09XX XXX XXXX",
-    address: "",
-    notes: "",
-  },
-];
-function upsertCustomer(d) {
-  const name = (d.name || "").trim();
-  if (!name) return;
-  let c = customers.find((x) => x.name.toLowerCase() === name.toLowerCase());
-  if (!c) {
-    customers.push({
-      id:
-        "C-" +
-        String(customers.length + 1 + Math.floor(Math.random() * 900)).padStart(
-          3,
-          "0",
-        ),
-      name,
-      email: d.email || "",
-      phone: d.phone || "",
-      address: d.location || d.address || "",
-      notes: "",
-    });
-  } else {
-    if (!c.email && d.email) c.email = d.email;
-    if ((!c.phone || c.phone.includes("XXX")) && d.phone) c.phone = d.phone;
-    if (!c.address && (d.location || d.address))
-      c.address = d.location || d.address;
-  }
-}
-
 let bookings = [
   {
     ref: "BG-2026-001",
@@ -1192,6 +1140,9 @@ function syncPageChrome(nextPage) {
   }
   if (nextPage === "admin" && adminPackagesState !== "loading") {
     adminPackagesState = "idle";
+  }
+  if (nextPage === "admin" && adminCustomerState !== "loading") {
+    adminCustomerState = "idle";
   }
   // Opening the booking page or the dashboard refreshes calendar dates.
   if (["booking", "admin"].includes(nextPage) && availabilityState !== "loading") {
@@ -2465,6 +2416,7 @@ async function loadAdminData() {
 function reloadAdminData() {
   adminDataState = "idle";
   if (availabilityState !== "loading") availabilityState = "idle";
+  if (adminCustomerState !== "loading") adminCustomerState = "idle";
   return loadAdminData();
 }
 function adminBookingByRef(ref) {
@@ -2618,6 +2570,8 @@ function sampleDataNotice(detail) {
 function openAdminTab(tab) {
   // Opening the calendar always shows the latest dates from the server.
   if (tab === "calendar" && availabilityState !== "loading") availabilityState = "idle";
+  // Opening Customers always shows the latest records.
+  if (tab === "customers" && adminCustomerState !== "loading") adminCustomerState = "idle";
   adminTab = tab;
   render();
   window.scrollTo({ top: 0 });
@@ -3242,147 +3196,80 @@ async function adminViewVisit(ref) {
   }
 }
 
-/* ----- customers ----- */
-function custStats(c) {
-  const bs = bookings.filter((b) => b.name === c.name),
-    vs = visits.filter((v) => v.name === c.name);
-  return { bs, vs, done: bs.filter((b) => b.booking === "Completed").length };
+/* ----- customers (admin) -----
+   Customer accounts come from /api/admin/customers: registered customers
+   with totals from their real service bookings and farm visits. */
+let adminCustomerList = [],
+  adminCustomerSummary = null,
+  adminCustomerTotal = 0,
+  adminCustomerState = "idle",
+  adminCustomerError = "",
+  adminCustomerRequest = 0,
+  cPage = 1;
+async function loadAdminCustomers() {
+  if (adminCustomerState === "loading") return;
+  adminCustomerState = "loading";
+  adminCustomerError = "";
+  // Only the latest request may update the page (e.g. fast page changes).
+  const requestId = ++adminCustomerRequest;
+  const params = new URLSearchParams({ page: String(cPage), limit: String(ADMIN_PAGE_SIZE) });
+  try {
+    const result = await bookingApiRequest(`/api/admin/customers?${params}`);
+    if (requestId !== adminCustomerRequest) return;
+    adminCustomerList = result.customers || [];
+    adminCustomerSummary = result.summary || null;
+    adminCustomerTotal = result.pagination?.total ?? adminCustomerList.length;
+    adminCustomerState = "loaded";
+  } catch (error) {
+    if (requestId !== adminCustomerRequest) return;
+    adminCustomerState = "error";
+    adminCustomerError = error instanceof Error ? error.message : "Customer records could not be loaded.";
+  }
+  if (page === "admin" && adminTab === "customers") render();
+}
+function reloadAdminCustomers() {
+  adminCustomerState = "idle";
+  render();
+}
+function setCPage(n) {
+  cPage = Math.max(1, n);
+  reloadAdminCustomers();
+}
+function joinedDate(value) {
+  return value
+    ? new Date(value).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+    : "—";
+}
+function customerStatsCards() {
+  const s = adminCustomerSummary;
+  if (!s) return "";
+  return `<div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">${[
+    statCard("Registered customers", s.totalCustomers, "users", { desc: `${s.activeAccounts} active account${s.activeAccounts === 1 ? "" : "s"}` }),
+    statCard("With bookings", s.withBookings, "clipboard-list", { tone: "info", desc: "At least one service booking or visit" }),
+    statCard("Repeat customers", s.repeatCustomers, "star", { tone: "success", desc: "Two or more completed services" }),
+    statCard("New customers", s.newCustomers, "user-plus", { tone: "warning", desc: `Registered in the last ${s.newCustomerDays} days` }),
+  ].join("")}</div>`;
+}
+function customerRow(c) {
+  const s = c.stats;
+  const inactive = c.isActive ? "" : '<span class="badge badge-soft badge-error badge-xs ml-1">Inactive</span>';
+  return `<tr><td data-label="Customer"><strong>${safe(c.name)}</strong>${inactive}<span class="block text-xs text-base-content/65">Joined ${safe(joinedDate(c.createdAt))}</span></td><td data-label="Contact">${safe(c.phoneNumber || "—")}<span class="block text-xs text-base-content/65">${safe(c.email || "—")}</span></td><td data-label="Service bookings">${s.serviceBookings}</td><td data-label="Visits">${s.visits}</td><td data-label="Completed">${s.completedBookings}</td><td data-label="Type"><span class="badge badge-soft badge-sm ${c.isRepeat ? "badge-success" : "badge-neutral"}">${c.isRepeat ? "Repeat customer" : "Regular / new"}</span></td></tr>`;
 }
 function customersTableHtml() {
-  const q = cSearch.toLowerCase(),
-    list = customers.filter(
-      (c) =>
-        !q ||
-        (c.name + " " + c.email + " " + c.phone + " " + c.address)
-          .toLowerCase()
-          .includes(q),
-    );
-  const rows = list.length
-    ? list
-        .map((c) => {
-          const s = custStats(c);
-          return `<tr><td data-label="Customer"><strong>${safe(c.name)}</strong><span class="block text-xs text-base-content/65">${c.id} · ${safe(c.address || "No address")}</span></td><td data-label="Contact">${safe(c.phone || "—")}<span class="block text-xs text-base-content/65">${safe(c.email || "No email")}</span></td><td data-label="Service bookings">${s.bs.length}</td><td data-label="Visits">${s.vs.length}</td><td data-label="Completed">${s.done}</td><td data-label="Type"><span class="badge badge-soft badge-sm ${s.done >= 2 ? "badge-success" : "badge-neutral"}">${s.done >= 2 ? "Repeat customer" : "Regular / new"}</span></td><td data-label="Manage"><div class="flex flex-wrap gap-1"><button class="btn btn-xs" onclick="viewCustomer('${c.id}')">View</button><button class="btn btn-xs" onclick="openCustomerForm('${c.id}')">${icon("pencil", "size-3.5")}Edit</button><button class="btn btn-ghost btn-xs text-error" onclick="deleteCustomer('${c.id}')">${icon("trash", "size-3.5")}Delete</button></div></td></tr>`;
-        })
-        .join("")
-    : '<tr><td colspan="7" class="py-10 text-center text-base-content/65">No customers match.</td></tr>';
-  return `<div class="overflow-x-auto"><table class="table table-sm data-table"><thead><tr><th>Customer</th><th>Contact</th><th>Service bookings</th><th>Visits</th><th>Completed</th><th>Type</th><th>Manage</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-}
-function refreshCustomers() {
-  const h = document.getElementById("custHost");
-  if (h) h.innerHTML = customersTableHtml();
+  if (adminCustomerState === "error") {
+    return `<div class="alert alert-error alert-soft m-4" role="alert">${icon("circle-alert", "size-5")}<div><h3 class="font-semibold">Customer records could not be loaded</h3><p class="text-sm">${safe(adminCustomerError)}</p></div><button class="btn btn-sm" onclick="reloadAdminCustomers()">${icon("refresh-cw")}Try again</button></div>`;
+  }
+  if (adminCustomerState !== "loaded") {
+    return `<div class="space-y-3 p-4" aria-busy="true"><span class="sr-only" role="status">Loading customers…</span><div class="skeleton h-10"></div><div class="skeleton h-10"></div><div class="skeleton h-10"></div></div>`;
+  }
+  const rows = adminCustomerList.length
+    ? adminCustomerList.map(customerRow).join("")
+    : '<tr><td colspan="6" class="py-10 text-center text-base-content/65">No customers have registered yet.</td></tr>';
+  return `<div class="overflow-x-auto"><table class="table table-sm data-table"><thead><tr><th>Customer</th><th>Contact</th><th>Service bookings</th><th>Visits</th><th>Completed</th><th>Type</th></tr></thead><tbody>${rows}</tbody></table></div>${pagerMarkup(adminCustomerTotal, cPage, "setCPage")}`;
 }
 function adminCustomers() {
-  return `${sampleDataNotice("These customers and their booking counts are example records kept in this browser. Real customer accounts and bookings are in Package Bookings, Payments and Visitations.")}<section class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">Customers</h2><p class="muted text-xs">${customers.length} customers · repeat customer = at least two completed purchases.</p></div><button class="btn btn-primary btn-sm" onclick="openCustomerForm()">${icon("user-plus")}Add customer</button></div><div class="admin-toolbar">${searchField("Search name, phone, email, address…", cSearch, "cSearch=this.value;refreshCustomers()", "Search customers")}</div><div id="custHost">${customersTableHtml()}</div></section>`;
-}
-function openCustomerForm(id) {
-  const c = id ? customers.find((x) => x.id === id) : null;
-  if (id && !c) return;
-  openModal(
-    c ? "Edit customer" : "Add customer",
-    c ? c.id : "",
-    `<div class="field-grid">${fld("m_cname", "Full name", c?.name)}${fld("m_cphone", "Contact number", c?.phone)}${fld("m_cemail", "Email", c?.email, "email")}${fld("m_caddr", "Address", c?.address)}</div><div class="field"><label for="m_cnotes">Notes</label><textarea class="textarea w-full" id="m_cnotes">${safe(c?.notes || "")}</textarea></div>${c ? '<p class="muted" style="font-size:12px;margin:0">Renaming a customer also updates their bookings and visits.</p>' : ""}`,
-    `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveCustomer('${c ? c.id : ""}')">${c ? "Save changes" : "Add customer"}</button>`,
-  );
-}
-function saveCustomer(id) {
-  const name = V("m_cname");
-  if (!name) {
-    toast("Customer name is required.");
-    return;
-  }
-  if (
-    customers.some(
-      (c) => c.id !== id && c.name.toLowerCase() === name.toLowerCase(),
-    )
-  ) {
-    toast("A customer with that name already exists.");
-    return;
-  }
-  const o = {
-    name,
-    phone: V("m_cphone"),
-    email: V("m_cemail"),
-    address: V("m_caddr"),
-    notes: V("m_cnotes"),
-  };
-  if (id) {
-    const c = customers.find((x) => x.id === id),
-      old = c.name;
-    Object.assign(c, o);
-    if (old !== name) {
-      bookings.forEach((b) => {
-        if (b.name === old) b.name = name;
-      });
-      visits.forEach((v) => {
-        if (v.name === old) v.name = name;
-      });
-      if (userName === old) userName = name;
-    }
-    toast("Customer updated.");
-  } else {
-    o.id =
-      "C-" +
-      String(customers.length + 1 + Math.floor(Math.random() * 900)).padStart(
-        3,
-        "0",
-      );
-    customers.push(o);
-    toast("Customer added.");
-  }
-  closeModal();
-  render();
-}
-async function deleteCustomer(id) {
-  const c = customers.find((x) => x.id === id);
-  if (!c) return;
-  const s = custStats(c);
-  if (s.bs.length || s.vs.length) {
-    alert(
-      c.name +
-        " has " +
-        s.bs.length +
-        " booking(s) and " +
-        s.vs.length +
-        " visit(s). Delete or reassign those records first.",
-    );
-    return;
-  }
-  const confirmed = await confirmDialog(`Delete customer ${c.name}? This cannot be undone.`, {
-    title: "Delete customer?",
-    confirmLabel: "Delete customer",
-    danger: true,
-  });
-  if (!confirmed) return;
-  customers = customers.filter((x) => x.id !== id);
-  toast("Customer deleted.");
-  render();
-}
-function viewCustomer(id) {
-  const c = customers.find((x) => x.id === id);
-  if (!c) return;
-  const s = custStats(c);
-  const notesMarkup = c.notes
-    ? `<div class="summary-line"><span>Notes</span><strong>${safe(c.notes)}</strong></div>`
-    : "";
-  const bookingMarkup = s.bs.length
-    ? s.bs.map(customerBookingSummary).join("")
-    : '<p class="muted">None.</p>';
-  const visitMarkup = s.vs.length
-    ? s.vs.map(customerVisitSummary).join("")
-    : '<p class="muted">None.</p>';
-  const body = `<div class="summary-line"><span>Contact</span><strong>${safe(c.phone || "—")}</strong></div><div class="summary-line"><span>Email</span><strong>${safe(c.email || "—")}</strong></div><div class="summary-line"><span>Address</span><strong>${safe(c.address || "—")}</strong></div>${notesMarkup}<h4 class="modal-section">Service bookings (${s.bs.length})</h4>${bookingMarkup}<h4 class="modal-section">Visits (${s.vs.length})</h4>${visitMarkup}`;
-  openModal(
-    safe(c.name),
-    c.id,
-    body,
-    `<button class="btn" onclick="closeModal()">Close</button><button class="btn btn-primary" onclick="openCustomerForm('${c.id}')">Edit</button>`,
-  );
-}
-function customerBookingSummary(booking) {
-  return `<div class="summary-line"><span>${booking.ref} · ${safe(booking.pkg)} · ${safe(booking.date)}</span><strong>${safe(booking.booking)} / ${safe(booking.payment)}</strong></div>`;
-}
-function customerVisitSummary(visit) {
-  return `<div class="summary-line"><span>${visit.ref} · ${fmtDate(visit.date)}</span><strong>${safe(visit.status)}</strong></div>`;
+  const count = adminCustomerSummary ? `${adminCustomerSummary.totalCustomers} registered customers · ` : "";
+  return `${customerStatsCards()}<section class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">Customers</h2><p class="muted text-xs">${count}repeat customer = at least two completed purchases.</p></div></div><div id="custHost">${customersTableHtml()}</div></section>`;
 }
 
 /* ----- package catalog ----- */
@@ -3975,6 +3862,9 @@ function render() {
   if (page === "admin" && adminDataState === "idle") {
     void loadAdminData();
   }
+  if (page === "admin" && adminTab === "customers" && adminCustomerState === "idle") {
+    void loadAdminCustomers();
+  }
   if (page === "admin" && adminTab === "catalog" && adminPackagesState === "idle") {
     void loadAdminPackages();
   }
@@ -4036,7 +3926,6 @@ function bindRegisterForm() {
   registerForm.onsubmit = (event) => {
     event.preventDefault();
     userName = document.getElementById("regName").value.trim();
-    upsertCustomer({ name: userName });
     loggedIn = true;
     alert("Account created for this session.");
     setPage("mybookings");
