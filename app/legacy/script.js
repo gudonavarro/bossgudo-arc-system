@@ -39,10 +39,16 @@ const TODAY = new Date(new Date().setHours(0, 0, 0, 0)),
   TODAY_ISO = localIsoDate(TODAY),
   TOMORROW_ISO = localIsoDate(new Date(TODAY.getTime() + 36 * 60 * 60 * 1000)),
   DAYNAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/* Closed and booked dates for each calendar, loaded from the server
+   (loadAvailability). Each map goes from YYYY-MM-DD to { status, ... } where
+   status is "Closed" (closed by the admin) or "Booked" (holds a booking). */
 const blockedDates = {
-  service: new Set(["2026-11-07", "2026-11-15", "2026-11-22"]),
-  visit: new Set(["2026-11-14", "2026-11-28"]),
+  service: new Map(),
+  visit: new Map(),
 };
+let availabilityState = "idle",
+  availabilityError = "",
+  availabilityBusy = false;
 const NO_REFUND_POLICY =
   "Payments for a service booking, including the 50% down payment, are non-refundable once the booking is submitted.";
 
@@ -120,8 +126,44 @@ function closeModal() {
   if (modalReturnFocus && document.contains(modalReturnFocus)) modalReturnFocus.focus();
   modalReturnFocus = null;
 }
+/*
+ * Confirmation dialog (daisyUI modal), used instead of the browser's
+ * confirm(). It opens in its own layer above any open modal, so confirming
+ * inside a form (for example, removing a photo) keeps the form intact.
+ * Resolves true when the action is confirmed and false otherwise.
+ */
+let confirmResolver = null,
+  confirmReturnFocus = null;
+function confirmDialog(message, { title = "Are you sure?", confirmLabel = "Confirm", danger = false } = {}) {
+  answerConfirm(false);
+  confirmReturnFocus = document.activeElement;
+  const host = document.createElement("div");
+  host.id = "confirmHost";
+  host.innerHTML = `<div class="modal modal-open modal-bottom sm:modal-middle" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage"><div class="modal-box sm:max-w-md"><h3 id="confirmTitle" class="text-lg font-semibold leading-snug">${safe(title)}</h3><p id="confirmMessage" class="mt-2 text-sm leading-relaxed text-base-content/75">${safe(message)}</p><div class="modal-action"><button type="button" class="btn btn-ghost" onclick="answerConfirm(false)">Go back</button><button type="button" class="btn ${danger ? "btn-error" : "btn-primary"}" id="confirmOk" onclick="answerConfirm(true)">${safe(confirmLabel)}</button></div></div><div class="modal-backdrop" onclick="answerConfirm(false)"></div></div>`;
+  document.body.appendChild(host);
+  document.body.style.overflow = "hidden";
+  document.getElementById("confirmOk")?.focus();
+  return new Promise((resolve) => {
+    confirmResolver = resolve;
+  });
+}
+function answerConfirm(confirmed) {
+  const host = document.getElementById("confirmHost");
+  if (!host) return;
+  host.remove();
+  // Keep scrolling locked while a modal underneath is still open.
+  if (!document.getElementById("modalHost")?.firstElementChild) document.body.style.overflow = "";
+  if (confirmReturnFocus && document.contains(confirmReturnFocus)) confirmReturnFocus.focus();
+  confirmReturnFocus = null;
+  const resolve = confirmResolver;
+  confirmResolver = null;
+  resolve?.(confirmed);
+}
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closeModal();
+  if (e.key !== "Escape") return;
+  // Escape closes the confirmation first, then any modal under it.
+  if (document.getElementById("confirmHost")) answerConfirm(false);
+  else closeModal();
 });
 function fld(id, label, val, type = "text", attrs = "") {
   return `<div class="field"><label for="${id}">${label}</label><input class="input w-full" id="${id}" type="${type}" value="${safe(val ?? "")}" ${attrs}></div>`;
@@ -415,6 +457,31 @@ async function loadServicePackages() {
     packageCatalogError = error instanceof Error ? error.message : "Packages could not be loaded.";
   }
   if (["home", "shop", "booking"].includes(page)) render();
+}
+/**
+ * Loads closed and booked dates. The admin dashboard gets the booking
+ * details as well; customers only see which dates they cannot pick.
+ */
+async function loadAvailability() {
+  if (availabilityState === "loading") return;
+  availabilityState = "loading";
+  availabilityError = "";
+  const path = page === "admin" ? "/api/admin/available-dates" : "/api/available-dates";
+  try {
+    const result = await bookingApiRequest(path);
+    for (const kind of ["service", "visit"]) {
+      blockedDates[kind] = new Map((result[kind] || []).map((entry) => [entry.date, entry]));
+    }
+    availabilityState = "loaded";
+    // A date picked earlier may have been booked or closed since; ask the
+    // customer to pick again. A booking already saved keeps its own date.
+    if (selectedDate && !pendingServiceBooking && blockedDates.service.has(selectedDate)) selectedDate = "";
+    if (visitDate && visitMode !== "special" && blockedDates.visit.has(visitDate)) visitDate = "";
+  } catch (error) {
+    availabilityState = "error";
+    availabilityError = error instanceof Error ? error.message : "Calendar dates could not be loaded.";
+  }
+  if (page === "booking" || page === "admin") render();
 }
 /** Loading or error markup for package views; empty string once loaded. */
 function packageCatalogStatusMarkup() {
@@ -711,10 +778,15 @@ function customerBookingByRef(ref) {
   return customerBookings.find((x) => x.ref === ref) || null;
 }
 
-/* Customer-facing lifecycle for server bookings. Booking status: Approved
-   (accepted on submission) -> Confirmed (50% deposit verified) -> Ongoing ->
-   Completed. Payment status: Unpaid -> Verification Pending -> Partially Paid
-   -> Paid, with Rejected when a receipt is not verified. */
+/* Customer-facing lifecycle for server bookings. Booking status: Confirmed
+   (automatically on submission; the date is reserved) -> Ongoing ->
+   Completed. Older bookings may still be Approved until their deposit is
+   verified. Payment status: Unpaid -> Verification Pending -> Partially
+   Paid -> Paid, with Rejected when a receipt is not verified. Booking
+   status and payment verification are separate. */
+function depositPaid(b) {
+  return Number(b.paidAmount || 0) >= Number(b.deposit);
+}
 function customerStage(b) {
   if (["Rejected", "Cancelled"].includes(b.booking)) return -1;
   if (["Confirmed", "Ongoing"].includes(b.booking)) return 1;
@@ -728,8 +800,8 @@ function customerCanPay(b) {
   if (b.payment === "Verification Pending") return null;
   if (["Pending", "Rejected", "Cancelled"].includes(b.booking)) return null;
   if (
-    b.booking === "Approved" &&
-    Number(b.paidAmount || 0) < Number(b.deposit) &&
+    ["Approved", "Confirmed"].includes(b.booking) &&
+    !depositPaid(b) &&
     ["Unpaid", "Rejected"].includes(b.payment)
   )
     return "deposit";
@@ -749,6 +821,8 @@ const CLOSED_BOOKING_MESSAGES = new Map([
   ["Cancelled", "This booking was cancelled. The 50% down payment is non-refundable under the booking policy."],
 ]);
 /** Messages for open bookings with no receipt under review. */
+const CONFIRMED_AWAITING_DEPOSIT_MESSAGE =
+  "Your booking is confirmed and your date is reserved. Pay the 50% down payment to complete your booking.";
 const OPEN_BOOKING_MESSAGES = new Map([
   ["Approved", "Your booking has been accepted. Pay the 50% down payment to reserve your date."],
   ["Confirmed", "Your booking is confirmed and your date is reserved. After the service is done, the owner will add any delivery fee and you can pay the remaining balance here."],
@@ -758,7 +832,7 @@ function receiptReviewMessage(b) {
   if (b.payment === "Verification Pending")
     return b.proof?.target === "balance"
       ? "Your balance receipt is being checked against the GCash transaction. You will get an update here once it is verified."
-      : "Your 50% down payment receipt is being checked against the GCash transaction. Your booking is confirmed once the owner verifies it.";
+      : "Your 50% down payment receipt is being checked against the GCash transaction. Your booking is confirmed and your date stays reserved while the owner verifies it.";
   if (b.payment === "Rejected")
     return `The owner could not verify your last receipt${optionalText(": ", b.proof?.rejectionReason)}. Please check the details and resubmit.`;
   return "";
@@ -773,6 +847,7 @@ function customerMessage(b) {
   const message =
     CLOSED_BOOKING_MESSAGES.get(b.booking) ||
     receiptReviewMessage(b) ||
+    (b.booking === "Confirmed" && !depositPaid(b) ? CONFIRMED_AWAITING_DEPOSIT_MESSAGE : "") ||
     OPEN_BOOKING_MESSAGES.get(b.booking);
   if (message) return message;
   return b.booking === "Completed" ? completedBookingMessage(b) : "";
@@ -855,7 +930,7 @@ function sessionCustomerName() {
 }
 
 /* ---------- booking lifecycle helpers ---------- */
-/* Booking status: Pending -> Confirmed (automatic when the 50% down payment is verified) -> Completed (service done).
+/* Booking status: Confirmed (automatic on submission) -> Ongoing -> Completed (service done).
    Payment status: Awaiting Deposit / Pending Verification -> Partially Paid -> (after delivery fee) Pending Verification -> Paid. */
 function bookingClass(s) {
   if (["Confirmed", "Completed"].includes(s)) return "badge-success";
@@ -872,8 +947,9 @@ function payClass(p) {
 }
 /**
  * The owner's next step for a server booking. Actions map to backend
- * transitions: Approved -> Confirmed happens when the deposit is verified,
- * Confirmed -> Ongoing -> Completed are owner steps, then the delivery fee.
+ * transitions: bookings are Confirmed on submission; once the deposit is
+ * verified, Confirmed -> Ongoing -> Completed are owner steps, then the
+ * delivery fee.
  */
 function nextAction(b) {
   if (["Rejected", "Cancelled"].includes(b.booking))
@@ -886,6 +962,13 @@ function nextAction(b) {
           : "Verify down payment",
       fn: `reviewPayment('${b.ref}')`,
       cls: "btn-primary",
+    };
+  if (b.booking === "Confirmed" && !depositPaid(b))
+    return {
+      wait:
+        b.payment === "Rejected"
+          ? "Waiting for corrected receipt"
+          : "Waiting for down payment",
     };
   if (b.booking === "Confirmed")
     return {
@@ -1110,6 +1193,10 @@ function syncPageChrome(nextPage) {
   if (nextPage === "admin" && adminPackagesState !== "loading") {
     adminPackagesState = "idle";
   }
+  // Opening the booking page or the dashboard refreshes calendar dates.
+  if (["booking", "admin"].includes(nextPage) && availabilityState !== "loading") {
+    availabilityState = "idle";
+  }
   // Opening a storefront page refreshes packages and prices from the server.
   if (["home", "shop", "booking"].includes(nextPage) && packageCatalogState !== "loading") {
     packageCatalogState = "idle";
@@ -1173,15 +1260,21 @@ function calendarDayHtml(day, kind, mode, selectedDateForKind) {
   const isWeekend = date.getDay() === 0 || date.getDay() === 6;
   const value = `${calYear}-${String(calMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   // Bookings must be for a future date; the server applies the same rule.
-  const isOpen = isWeekend && value > TODAY_ISO;
-  const isBlocked = blockedDates[kind].has(value);
+  // Nothing can be picked until the latest dates have loaded.
+  const isOpen = isWeekend && value > TODAY_ISO && availabilityState === "loaded";
+  const blocked = blockedDates[kind].get(value);
+  const isBlocked = Boolean(blocked);
+  const isBooked = blocked?.status === "Booked";
   let className = "cal-day";
   let attributes = "";
   let title = "Not selectable";
 
-  if (isOpen) className += isBlocked ? " is-unavailable" : " is-available";
-  if (mode === "admin" && isOpen) {
-    title = isBlocked ? "Closed. Click to reopen" : "Open. Click to close";
+  if (isOpen && mode === "admin" && isBooked) className += " is-booked";
+  else if (isOpen) className += isBlocked ? " is-unavailable" : " is-available";
+  if (mode === "admin" && isOpen && isBooked) {
+    title = `Booked${blocked.booking ? ` (${blocked.booking.reference})` : ""}. Cannot be changed`;
+  } else if (mode === "admin" && isOpen) {
+    title = isBlocked ? "Closed. Click to reopen" : "Available. Click to close";
     attributes = `onclick="toggleBlock('${kind}','${value}')"`;
   } else if (mode !== "admin" && isOpen && !isBlocked) {
     title = "Available";
@@ -1218,10 +1311,36 @@ function pickDate(kind, val) {
   }
   render();
 }
-function toggleBlock(kind, val) {
-  let s = blockedDates[kind];
-  if (s.has(val)) s.delete(val);
-  else s.add(val);
+/** Opens or closes a calendar date for the admin and saves it right away. */
+async function toggleBlock(kind, val) {
+  if (availabilityBusy) return;
+  const current = blockedDates[kind].get(val);
+  if (current?.status === "Booked") return;
+  const status = current?.status === "Closed" ? "Open" : "Closed";
+  if (status === "Closed") {
+    const calendar = kind === "visit" ? "farm visits" : "package services";
+    const confirmed = await confirmDialog(
+      `Customers will not be able to book ${fmtDate(val)} for ${calendar} until you reopen it.`,
+      { title: "Close this date?", confirmLabel: "Close date", danger: true },
+    );
+    if (!confirmed) return;
+  }
+  availabilityBusy = true;
+  try {
+    await bookingApiRequest(`/api/admin/available-dates/${kind}/${val}`, {
+      method: "PUT",
+      body: JSON.stringify({ status }),
+    });
+    if (status === "Closed") blockedDates[kind].set(val, { date: val, status: "Closed", reason: "", booking: null });
+    else blockedDates[kind].delete(val);
+    toast(status === "Closed" ? `${fmtDate(val)} is now closed.` : `${fmtDate(val)} is open for bookings again.`);
+  } catch (error) {
+    toast(error instanceof Error ? error.message : "The date could not be updated.");
+    // Show what the server has now (for example, a date booked meanwhile).
+    availabilityState = "idle";
+  } finally {
+    availabilityBusy = false;
+  }
   render();
 }
 function setCalKind(k) {
@@ -1234,13 +1353,19 @@ function calendarBlock(kind, mode = "select") {
     { month: "long", year: "numeric" },
   );
   const legend = mode === "admin"
-    ? '<span><i class="cal-dot is-available"></i>Open</span><span><i class="cal-dot is-unavailable"></i>Closed</span><span><i class="cal-dot"></i>Not adjustable</span>'
+    ? '<span><i class="cal-dot is-available"></i>Available</span><span><i class="cal-dot is-booked"></i>Booked</span><span><i class="cal-dot is-unavailable"></i>Closed</span><span><i class="cal-dot"></i>Not adjustable</span>'
     : '<span><i class="cal-dot is-available"></i>Available</span><span><i class="cal-dot is-unavailable"></i>Unavailable</span><span><i class="cal-dot"></i>Not selectable</span>';
+  let status = "";
+  if (availabilityState === "error") {
+    status = `<div class="alert alert-error alert-soft mt-3 text-sm" role="alert">${icon("circle-alert", "size-4")}<span>${safe(availabilityError)}</span><button type="button" class="btn btn-xs" onclick="availabilityState='idle';render()">Try again</button></div>`;
+  } else if (availabilityState !== "loaded") {
+    status = '<p class="muted mt-3 text-sm" role="status">Loading available dates…</p>';
+  }
   const dayNames = DAYNAMES.map((name) =>
     `<div class="cal-dayname">${name}</div>`,
   ).join("");
   const calendarDays = calendarHtml(kind, mode);
-  return `<div class="cal"><div class="cal-head"><button type="button" class="btn btn-ghost btn-sm btn-square" onclick="changeMonth(-1)" aria-label="Previous month">${icon("chevron-left", "size-5")}</button><strong aria-live="polite">${monthLabel}</strong><button type="button" class="btn btn-ghost btn-sm btn-square" onclick="changeMonth(1)" aria-label="Next month">${icon("chevron-right", "size-5")}</button></div><div class="cal-grid">${dayNames}${calendarDays}</div><div class="cal-legend">${legend}</div></div>`;
+  return `<div class="cal"><div class="cal-head"><button type="button" class="btn btn-ghost btn-sm btn-square" onclick="changeMonth(-1)" aria-label="Previous month">${icon("chevron-left", "size-5")}</button><strong aria-live="polite">${monthLabel}</strong><button type="button" class="btn btn-ghost btn-sm btn-square" onclick="changeMonth(1)" aria-label="Next month">${icon("chevron-right", "size-5")}</button></div><div class="cal-grid">${dayNames}${calendarDays}</div><div class="cal-legend">${legend}</div>${status}</div>`;
 }
 function register() {
   return `<div class="panel auth-card"><div style="text-align:center"><h1 class="page-title">Create an account</h1><p class="muted">Register to submit and track bookings.</p></div><form id="registerForm"><div class="field"><label>Full name</label><input class="input w-full" id="regName" required placeholder="Your full name"></div><div class="field"><label>Email address</label><input class="input w-full" type="email" required placeholder="you@example.com"></div><div class="field"><label>Password</label><input class="input w-full" type="password" required minlength="6" placeholder="At least 6 characters"></div><button class="btn btn-primary">Create Account</button></form></div>`;
@@ -1561,7 +1686,7 @@ function reviewStep() {
 function paymentStep() {
   let p = currentPricing();
   const rows = `<div class="summary-line"><span>Package</span><strong>${safe(selectedPackageName())}</strong></div><div class="summary-line"><span>Total service price</span><strong>${money(p.total)}</strong></div>`;
-  return `<h2 class="step-title">Payment</h2><p class="muted">Pay the 50% down payment in GCash, then upload your receipt. Your booking and receipt are submitted together, and your booking is confirmed once the owner verifies your payment.</p><div class="mt-5">${gcashDetailsMarkup(rows, p.deposit, "Open GCash, scan the QR or use the account details above, and pay the exact amount. After the transfer succeeds, upload your receipt below and submit.")}</div><div class="tile mt-5">${receiptUploadMarkup("Your booking is submitted together with this receipt. The owner checks the receipt against the actual GCash transaction.")}${pendingBookingNotice()}${FORM_ERROR_MARKUP}<div class="wizard-actions"><button class="btn" onclick="wizardStep=4;render()">${icon("arrow-left")}Back</button><button class="btn btn-primary" id="submitBookingButton" onclick="submitBooking()">${icon("upload")}Submit Booking and Receipt</button></div></div>`;
+  return `<h2 class="step-title">Payment</h2><p class="muted">Pay the 50% down payment in GCash, then upload your receipt. Your booking and receipt are submitted together. Your booking is confirmed and your date is reserved as soon as you submit; the owner then verifies your payment.</p><div class="mt-5">${gcashDetailsMarkup(rows, p.deposit, "Open GCash, scan the QR or use the account details above, and pay the exact amount. After the transfer succeeds, upload your receipt below and submit.")}</div><div class="tile mt-5">${receiptUploadMarkup("Your booking is submitted together with this receipt. The owner checks the receipt against the actual GCash transaction.")}${pendingBookingNotice()}${FORM_ERROR_MARKUP}<div class="wizard-actions"><button class="btn" onclick="wizardStep=4;render()">${icon("arrow-left")}Back</button><button class="btn btn-primary" id="submitBookingButton" onclick="submitBooking()">${icon("upload")}Submit Booking and Receipt</button></div></div>`;
 }
 function booking() {
   if (!loggedIn) {
@@ -1588,7 +1713,7 @@ function visitSuccess() {
   );
 }
 function visitStatusClass(s) {
-  if (["Booked", "Approved", "Completed"].includes(s)) return "badge-success";
+  if (["Confirmed", "Booked", "Approved", "Completed"].includes(s)) return "badge-success";
   if (["Declined", "Cancelled"].includes(s)) return "badge-error";
   return "badge-warning";
 }
@@ -1727,6 +1852,7 @@ async function submitVisit() {
     });
     currentServerVisit = toCustomerVisit(visit);
     customerBookingsState = "idle";
+    availabilityState = "idle";
     successKind = "visit";
     bookingType = null;
     visitStep = 1;
@@ -1741,13 +1867,14 @@ async function submitVisit() {
     submitting = false;
     setButtonBusy("submitVisitButton", false);
     showFormError(error instanceof Error ? error.message : "Unable to submit your visitation.");
+    if (availabilityState !== "loading") availabilityState = "idle";
   }
 }
 function adminCalendar() {
   const kind = calKind;
-  const closedDates = [...blockedDates[kind]].sort((a, b) =>
-    a.localeCompare(b),
-  );
+  const dates = [...blockedDates[kind].values()].sort((a, b) => a.date.localeCompare(b.date));
+  const closedDates = dates.filter((entry) => entry.status === "Closed").map((entry) => entry.date);
+  const bookedDates = dates.filter((entry) => entry.status === "Booked");
   const tab = (value, label) =>
     `<button role="tab" class="tab ${kind === value ? "tab-active" : ""}" aria-selected="${kind === value}" onclick="setCalKind('${value}')">${label}</button>`;
   const closedMarkup = closedDates.length
@@ -1755,7 +1882,12 @@ function adminCalendar() {
       `<div class="summary-line"><span>${fmtDate(date)}</span><button class="btn btn-xs" onclick="toggleBlock('${kind}','${date}')">Reopen</button></div>`,
     ).join("")
     : '<p class="muted text-sm">No closed dates.</p>';
-  return `${sampleDataNotice("Closing or reopening dates here only changes this browser's view. It is not saved and does not change which dates the server accepts for bookings.")}<div class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">Calendar controls</h2><p class="muted text-sm">Open or close weekend dates. Customers can select only open dates.</p></div><div role="tablist" class="tabs tabs-box tabs-sm">${tab("service", "Package service calendar")}${tab("visit", "Visitation calendar")}</div></div><div class="cal-wrap p-4 sm:p-5">${calendarBlock(kind, "admin")}<div class="space-y-4"><div class="tile"><h3 class="tile-title">${icon("calendar-days", "size-4 text-primary")}Closed dates</h3>${closedMarkup}</div><div class="notice">Click a weekend date to close or reopen it. Past dates cannot be changed. Closing a date does not cancel existing bookings.</div></div></div></div>`;
+  const bookedMarkup = bookedDates.length
+    ? bookedDates.map((entry) =>
+      `<div class="summary-line"><span>${fmtDate(entry.date)}</span><strong>${entry.booking ? `${safe(entry.booking.reference)} · ${safe(entry.booking.customerName)}` : "Booked"}</strong></div>`,
+    ).join("")
+    : '<p class="muted text-sm">No booked dates.</p>';
+  return `<div class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">Calendar controls</h2><p class="muted text-sm">Open or close weekend dates. Customers can select only available dates.</p></div><div role="tablist" class="tabs tabs-box tabs-sm">${tab("service", "Package service calendar")}${tab("visit", "Visitation calendar")}</div></div><div class="cal-wrap p-4 sm:p-5">${calendarBlock(kind, "admin")}<div class="space-y-4"><div class="tile"><h3 class="tile-title">${icon("calendar-days", "size-4 text-primary")}Closed dates</h3>${closedMarkup}</div><div class="tile"><h3 class="tile-title">${icon("calendar-check", "size-4 text-primary")}Booked dates</h3>${bookedMarkup}</div><div class="notice">Click an available weekend date to close it, or a closed date to reopen it. Changes are saved right away and customers see them on the booking calendar. Booked dates cannot be changed; cancel the booking to free its date. Past dates cannot be changed.</div></div></div></div>`;
 }
 function pkgCardPublic(x) {
   const featured = x.featured ? `<span class="pkg-badge badge badge-accent gap-1">${icon("star", "size-3")}Most popular</span>` : "";
@@ -1774,7 +1906,7 @@ function shop() {
   const cards = status ? "" : act.map(pkgCardPublic).join("") + pkgCardCustom();
   const pricing = [
     ["ruler", "Custom pond price", `Width × length × ${money(pondRatePerSqmPerLayer)} per m² per layer, plus ${money(filtrationEstimate)} if filtration is selected.`],
-    ["smartphone", "50% down payment", "You pay 50% when you book. Your booking is confirmed once the owner verifies that payment."],
+    ["smartphone", "50% down payment", "You pay 50% when you book. Your booking is confirmed when you submit it, and the owner verifies the payment."],
     ["truck", "Delivery & balance", "After the service is done, the owner adds any Lalamove delivery fee and you pay the remaining balance."],
   ];
   const pricingMarkup = pricing
@@ -1954,7 +2086,7 @@ function serviceBookingPayload(details) {
 }
 function pendingBookingNotice() {
   if (!pendingServiceBooking) return "";
-  return `<div class="notice mt-4">Booking <strong>${safe(pendingServiceBooking.reference)}</strong> has been saved and accepted. Submit your receipt below to finish. Your 50% down payment is <strong>${money(r2(pendingServiceBooking.depositAmount - pendingServiceBooking.paidAmount))}</strong>.</div>`;
+  return `<div class="notice mt-4">Booking <strong>${safe(pendingServiceBooking.reference)}</strong> has been saved and confirmed, and your date is reserved. Submit your receipt below to finish. Your 50% down payment is <strong>${money(r2(pendingServiceBooking.depositAmount - pendingServiceBooking.paidAmount))}</strong>.</div>`;
 }
 function resetServiceWizard() {
   pendingServiceBooking = null;
@@ -1986,6 +2118,8 @@ async function submitBooking() {
         body: JSON.stringify(serviceBookingPayload(details)),
       });
       pendingServiceBooking = created.booking;
+      // The date is now reserved; show it as taken on the next calendar view.
+      availabilityState = "idle";
     }
     let result;
     try {
@@ -2011,6 +2145,8 @@ async function submitBooking() {
     // Re-render only to show the saved-booking notice when one was created;
     // otherwise keep the page so the entered reference and file remain.
     showFormError(error instanceof Error ? error.message : "Unable to submit your booking.");
+    // The date may have been taken meanwhile; reload dates on the next view.
+    if (availabilityState !== "loading") availabilityState = "idle";
     const notice = document.getElementById("formError");
     if (pendingServiceBooking && notice && !document.querySelector("[data-pending-booking]")) {
       notice.insertAdjacentHTML(
@@ -2041,7 +2177,7 @@ function success() {
   return resultPanel(
     "circle-check",
     "Booking submitted",
-    "Your booking has been accepted. Your receipt is now waiting for the owner to verify it against the actual GCash transaction. Your booking is <strong>confirmed once your 50% down payment is verified</strong>, and you will see the update in My Bookings.",
+    "Your booking is <strong>confirmed</strong> and your date is reserved. Your receipt is now waiting for the owner to verify it against the actual GCash transaction, and you will see the update in My Bookings.",
     details,
     actions,
   );
@@ -2328,6 +2464,7 @@ async function loadAdminData() {
 }
 function reloadAdminData() {
   adminDataState = "idle";
+  if (availabilityState !== "loading") availabilityState = "idle";
   return loadAdminData();
 }
 function adminBookingByRef(ref) {
@@ -2478,11 +2615,18 @@ function admin() {
 function sampleDataNotice(detail) {
   return `<div class="alert alert-warning alert-soft mb-4 text-sm" role="note">${icon("triangle-alert", "size-5")}<span><strong>Sample data — not connected to the database.</strong> ${safe(detail)}</span></div>`;
 }
+function openAdminTab(tab) {
+  // Opening the calendar always shows the latest dates from the server.
+  if (tab === "calendar" && availabilityState !== "loading") availabilityState = "idle";
+  adminTab = tab;
+  render();
+  window.scrollTo({ top: 0 });
+}
 function adminTabMarkup(tab) {
   if (tab[0] === "g") return `<li class="menu-title mt-3 first:mt-0">${tab[1]}</li>`;
   const active = adminTab === tab[0];
   const countMarkup = tab[2] ? `<span class="badge badge-sm badge-warning ml-auto">${tab[2]}</span>` : "";
-  return `<li><button class="${active ? "menu-active" : ""}" ${active ? 'aria-current="page"' : ""} onclick="adminTab='${tab[0]}';render();window.scrollTo({top:0})">${icon(tab[3], "size-4")}<span>${tab[1]}</span>${countMarkup}</button></li>`;
+  return `<li><button class="${active ? "menu-active" : ""}" ${active ? 'aria-current="page"' : ""} onclick="openAdminTab('${tab[0]}')">${icon(tab[3], "size-4")}<span>${tab[1]}</span>${countMarkup}</button></li>`;
 }
 function statCard(label, value, iconName, opts = {}) {
   const tone = opts.tone || "primary";
@@ -2546,9 +2690,12 @@ function sumMoney(values) {
   return r2(values.reduce((sum, value) => sum + Number(value || 0), 0));
 }
 function adminMoneyFigures() {
-  const committed = adminServiceBookings.filter((b) => COMMITTED_BOOKING_STATUSES.has(b.booking));
+  // Committed money counts bookings whose deposit has been verified.
+  const committed = adminServiceBookings.filter(
+    (b) => COMMITTED_BOOKING_STATUSES.has(b.booking) && depositPaid(b),
+  );
   const awaitingDeposit = adminServiceBookings.filter(
-    (b) => ["Pending", "Approved"].includes(b.booking) && Number(b.paidAmount || 0) < Number(b.deposit),
+    (b) => ["Pending", "Approved", "Confirmed"].includes(b.booking) && !depositPaid(b),
   );
   return {
     received: sumMoney(verifiedPaymentRows().map((row) => row.payment.amount)),
@@ -2577,7 +2724,7 @@ function adminOverview() {
       (v) => v.type === "Special" && v.status === "Pending Review",
     ),
     upcomingV = adminVisitations.filter(
-      (v) => ["Booked", "Approved"].includes(v.status) && v.date >= TODAY_ISO,
+      (v) => ["Confirmed", "Booked", "Approved"].includes(v.status) && v.date >= TODAY_ISO,
     ),
     // Confirmed services from today on, plus services already in progress.
     upcomingB = adminServiceBookings.filter(
@@ -2665,7 +2812,7 @@ function bookingMatches(b) {
     case "action":
       return !!nextAction(b).fn;
     case "pending":
-      return ["Pending", "Approved"].includes(b.booking);
+      return ["Pending", "Approved", "Confirmed"].includes(b.booking) && !depositPaid(b);
     case "confirmed":
       return ["Confirmed", "Ongoing"].includes(b.booking);
     case "completed":
@@ -2735,12 +2882,19 @@ function adminBookings() {
     ["closed", "Cancelled / Rejected"],
   ];
   const filters = F.map(bookingFilterButton).join("");
-  return `<section class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">Package bookings</h2><p class="muted text-xs">Approved → Confirmed (when the down payment is verified) → Ongoing → Completed (service done) → balance paid</p></div></div><div class="admin-toolbar">${searchField("Search ref, customer, package, location…", bSearch, "bSearch=this.value;bPage=1;refreshBookingTable()", "Search bookings")}<div role="tablist" class="tabs tabs-box tabs-sm overflow-x-auto" aria-label="Filter bookings">${filters}</div></div><div id="bkHost">${bookingTableHtml()}</div></section><div class="notice mt-4 flex items-start gap-2">${icon("info", "size-4 mt-0.5 text-primary")}<span>The buttons in <strong>Next step</strong> walk you through each booking. The customer sees a status update each time you verify a payment, complete the service or add a delivery fee.</span></div>`;
+  return `<section class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">Package bookings</h2><p class="muted text-xs">Confirmed on submission (date reserved) → down payment verified → Ongoing → Completed (service done) → balance paid</p></div></div><div class="admin-toolbar">${searchField("Search ref, customer, package, location…", bSearch, "bSearch=this.value;bPage=1;refreshBookingTable()", "Search bookings")}<div role="tablist" class="tabs tabs-box tabs-sm overflow-x-auto" aria-label="Filter bookings">${filters}</div></div><div id="bkHost">${bookingTableHtml()}</div></section><div class="notice mt-4 flex items-start gap-2">${icon("info", "size-4 mt-0.5 text-primary")}<span>The buttons in <strong>Next step</strong> walk you through each booking. The customer sees a status update each time you verify a payment, complete the service or add a delivery fee.</span></div>`;
 }
 function bookingFilterButton(filter) {
   const active = bFilter === filter[0];
   return `<button role="tab" class="tab whitespace-nowrap ${active ? "tab-active" : ""}" aria-selected="${active}" onclick="setBFilter('${filter[0]}')">${filter[1]}</button>`;
 }
+/** Confirm button for each booking status change. */
+const BOOKING_STATUS_ACTIONS = {
+  Ongoing: { confirmLabel: "Start service" },
+  Completed: { confirmLabel: "Mark completed" },
+  Rejected: { confirmLabel: "Reject booking", danger: true },
+  Cancelled: { confirmLabel: "Cancel booking", danger: true },
+};
 const BOOKING_STATUS_PROMPTS = {
   Ongoing: (ref) => `Start the service for booking ${ref}?`,
   Completed: (ref) =>
@@ -2755,7 +2909,11 @@ async function updateBooking(ref, status) {
   const b = adminBookingByRef(ref);
   const prompt = BOOKING_STATUS_PROMPTS[status];
   if (!b || !prompt || adminActionPending) return;
-  if (!confirm(prompt(ref))) return;
+  const confirmed = await confirmDialog(prompt(ref), {
+    title: "Update booking",
+    ...BOOKING_STATUS_ACTIONS[status],
+  });
+  if (!confirmed || adminActionPending) return;
   const done = await runAdminAction(
     () =>
       bookingApiRequest(`${adminBookingPath(ref)}/status`, {
@@ -2839,7 +2997,8 @@ function adminPayments() {
 }
 /** What verifying this payment would do, per the backend's rules. */
 function paymentReviewOutcome(b, payment) {
-  if (payment.paymentTarget !== "balance") return "Booking becomes Confirmed";
+  if (payment.paymentTarget !== "balance")
+    return b.booking === "Approved" ? "Booking becomes Confirmed" : "Down payment is recorded";
   return Number(payment.amount) >= Number(b.balance)
     ? "Payment becomes Paid"
     : "Payment stays Partially Paid";
@@ -2983,7 +3142,7 @@ function adminVisits() {
 }
 function matchesVisitFilter(visit) {
   if (vFilter === "upcoming") {
-    return ["Booked", "Approved"].includes(visit.status);
+    return ["Confirmed", "Booked", "Approved"].includes(visit.status);
   }
   if (vFilter === "completed") return visit.status === "Completed";
   if (vFilter === "cancelled") return visit.status === "Cancelled";
@@ -2998,7 +3157,7 @@ function visitTableRow(visit) {
   return `<tr><td data-label="Reference"><strong>${visit.ref}</strong><span class="block text-xs text-base-content/65">Submitted ${safe(visit.submittedAt)}</span></td><td data-label="Visitor">${safe(visit.name)}<span class="block text-xs text-base-content/65">${safe(visit.email)}</span><span class="block text-xs text-base-content/65">${safe(visit.phone)}</span></td><td data-label="Farm">${safe(visit.farm || "—")}</td><td data-label="Visit date" class="whitespace-nowrap">${fmtDate(visit.date, true)}</td><td data-label="Visitors">${visit.visitors}</td><td data-label="Type">${typeLabel}</td><td data-label="Status"><span class="badge badge-soft badge-sm ${visitStatusClass(visit.status)}">${safe(visit.status)}</span></td><td data-label="Manage"><div class="flex flex-wrap gap-1">${visitManageButtons(visit)}</div></td></tr>`;
 }
 function visitManageButtons(visit) {
-  const statusActions = ["Booked", "Approved"].includes(visit.status)
+  const statusActions = ["Confirmed", "Booked", "Approved"].includes(visit.status)
     ? `<button class="btn btn-primary btn-xs" onclick="updateVisit('${visit.ref}','Completed')">Mark completed</button><button class="btn btn-ghost btn-xs text-error" onclick="updateVisit('${visit.ref}','Cancelled')">Cancel</button>`
     : "";
   return `<button class="btn btn-xs" onclick="adminViewVisit('${visit.ref}')">${icon("eye", "size-3.5")}View</button>${statusActions}`;
@@ -3020,6 +3179,13 @@ function specialVisitCard(visit) {
   const reviewed = reviewedSummaryLine("Reviewed", visit.reviewedAt, visit.reviewerName);
   return `<article class="tile p-4"><div class="admin-header"><div class="min-w-0"><p class="muted text-xs">${visit.ref} · Submitted ${safe(visit.submittedAt)}</p><h3 class="mt-1 font-semibold">${fmtDate(visit.date, true)}</h3></div><span class="badge badge-soft ${visitStatusClass(visit.status)}">${safe(visit.status)}</span></div><div class="mt-2"><div class="summary-line"><span>Visitor</span><strong>${safe(visit.name)} · ${safe(visit.email)} · ${safe(visit.phone)}</strong></div><div class="summary-line"><span>Farm name</span><strong>${safe(visit.farm || "Not provided")}</strong></div><div class="summary-line"><span>Visitors</span><strong>${visit.visitors}</strong></div><div class="summary-line"><span>Reason</span><strong>${safe(visit.reason)}</strong></div>${reviewed}</div><div class="mt-4 flex flex-wrap gap-2">${reviewActions}<button class="btn btn-sm" onclick="adminViewVisit('${visit.ref}')">${icon("eye")}View</button></div></article>`;
 }
+/** Confirm button for each visit status change. */
+const VISIT_STATUS_ACTIONS = {
+  Approved: { confirmLabel: "Approve request" },
+  Declined: { confirmLabel: "Decline request", danger: true },
+  Completed: { confirmLabel: "Mark completed" },
+  Cancelled: { confirmLabel: "Cancel visit", danger: true },
+};
 const VISIT_STATUS_PROMPTS = {
   Approved: (ref) => `Approve special-date request ${ref}? The customer will see it as approved.`,
   Declined: (ref) => `Decline special-date request ${ref}?`,
@@ -3031,7 +3197,11 @@ async function updateVisit(ref, status) {
   const visit = adminVisitByRef(ref);
   const prompt = VISIT_STATUS_PROMPTS[status];
   if (!visit || !prompt || adminActionPending) return;
-  if (!confirm(prompt(ref))) return;
+  const confirmed = await confirmDialog(prompt(ref), {
+    title: "Update visit",
+    ...VISIT_STATUS_ACTIONS[status],
+  });
+  if (!confirmed || adminActionPending) return;
   await runAdminAction(
     () =>
       bookingApiRequest(`/api/admin/visitation-bookings/${encodeURIComponent(ref)}/status`, {
@@ -3162,7 +3332,7 @@ function saveCustomer(id) {
   closeModal();
   render();
 }
-function deleteCustomer(id) {
+async function deleteCustomer(id) {
   const c = customers.find((x) => x.id === id);
   if (!c) return;
   const s = custStats(c);
@@ -3177,7 +3347,12 @@ function deleteCustomer(id) {
     );
     return;
   }
-  if (!confirm("Delete customer " + c.name + "?")) return;
+  const confirmed = await confirmDialog(`Delete customer ${c.name}? This cannot be undone.`, {
+    title: "Delete customer?",
+    confirmLabel: "Delete customer",
+    danger: true,
+  });
+  if (!confirmed) return;
   customers = customers.filter((x) => x.id !== id);
   toast("Customer deleted.");
   render();
@@ -3422,8 +3597,13 @@ async function choosePackagePhoto(input) {
     showFormError(error instanceof Error ? error.message : "The photo could not be processed.");
   }
 }
-function removePackagePhoto() {
-  if (!confirm("Remove this photo? Customers will see the default placeholder.")) return;
+async function removePackagePhoto() {
+  const confirmed = await confirmDialog("Customers will see the default placeholder instead.", {
+    title: "Remove this photo?",
+    confirmLabel: "Remove photo",
+    danger: true,
+  });
+  if (!confirmed) return;
   const code = document.getElementById("modalHost").dataset.packageCode;
   const hadSaved = Boolean(code && adminPackageByCode(code)?.image);
   releasePackageFormPhoto();
@@ -3512,7 +3692,12 @@ async function togglePackage(code) {
   const prompt = x.active
     ? `Deactivate "${x.name}"? Customers will no longer be able to choose it. Existing bookings keep their package details and price.`
     : `Activate "${x.name}"? Customers will be able to choose it for new bookings.`;
-  if (!confirm(prompt)) return;
+  const confirmed = await confirmDialog(prompt, {
+    title: x.active ? "Deactivate package?" : "Activate package?",
+    confirmLabel: x.active ? "Deactivate" : "Activate",
+    danger: x.active,
+  });
+  if (!confirmed) return;
   await runPackageAction(
     () => bookingApiRequest(`${adminPackagePath(code)}/status`, { method: "PATCH", body: JSON.stringify({ status: next }) }),
     next === "Active" ? "Package is now available to customers." : "Package is now inactive.",
@@ -3709,7 +3894,12 @@ async function toggleFaq(id, active) {
 
 async function deleteFaq(id) {
   if (faqSaving || !faqs.some((faq) => faq._id === id)) return;
-  if (!confirm("Delete this FAQ?")) return;
+  const confirmed = await confirmDialog("The ARC Assistant will no longer use this answer.", {
+    title: "Delete this FAQ?",
+    confirmLabel: "Delete FAQ",
+    danger: true,
+  });
+  if (!confirmed || faqSaving) return;
   faqSaving = true;
   try {
     await faqApiRequest(`/api/admin/faqs/${encodeURIComponent(id)}`, {
@@ -3787,6 +3977,9 @@ function render() {
   }
   if (page === "admin" && adminTab === "catalog" && adminPackagesState === "idle") {
     void loadAdminPackages();
+  }
+  if ((page === "booking" || (page === "admin" && adminTab === "calendar")) && availabilityState === "idle") {
+    void loadAvailability();
   }
   renderCurrentPage();
   syncNavigationLinks();

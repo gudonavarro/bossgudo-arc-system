@@ -3,6 +3,7 @@ import express from "express";
 import { getSessionModel } from "../../../models/session";
 import { getUserModel } from "../../../models/user";
 import { getVisitationBookingModel } from "../../../models/visitation-booking";
+import { getAvailableDateModel } from "../../../models/available-date";
 import { createAuthCollections } from "../../../utils/auth-collections";
 import { connectMongoose } from "../../../utils/mongoose";
 import { createAdminVisitationBookingRouter } from "../../../utils/admin-visitation-booking-router.js";
@@ -28,6 +29,7 @@ export default defineEventHandler(async (event) => {
     );
     visitationModels = {
       VisitationBooking: getVisitationBookingModel(connection),
+      AvailableDate: getAvailableDateModel(connection),
     };
   } catch (error) {
     const errorName = error instanceof Error ? error.name : "UnknownError";

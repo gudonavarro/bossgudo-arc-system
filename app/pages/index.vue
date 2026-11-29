@@ -91,7 +91,7 @@ const steps: { title: string; text: string }[] = [
   },
   {
     title: "Track your booking",
-    text: "Your booking is confirmed once the owner verifies the payment.",
+    text: "Your booking is confirmed when you submit it, and the owner verifies the payment.",
   },
 ];
 
@@ -128,7 +128,7 @@ const stockSizes = [
 const faqs = [
   {
     q: "How do I pay for a service booking?",
-    a: "Pay the 50% down payment through GCash, then upload your receipt and transaction reference when you submit the booking. The owner checks it against the actual GCash transaction, and your booking is confirmed once it is verified.",
+    a: "Pay the 50% down payment through GCash, then upload your receipt and transaction reference when you submit the booking. Your booking is confirmed and your date is reserved as soon as you submit it, and the owner then checks the payment against the actual GCash transaction.",
   },
   {
     q: "Is the down payment refundable?",

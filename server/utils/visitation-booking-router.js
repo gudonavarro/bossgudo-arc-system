@@ -1,9 +1,11 @@
 import express from "express";
+import mongoose from "mongoose";
 import { createRequire } from "node:module";
 import {
   VISITATION_STATUSES,
   VISIT_TYPES,
 } from "../models/visitation-booking";
+import { saveWithReservedDate } from "./date-availability";
 import {
   HttpError,
   bookingIdentifierFilter,
@@ -25,7 +27,7 @@ const { createAuthenticationMiddleware } = require(
   serverUtilsPath("authenticate.js"),
 );
 
-const ACTIVE_VISIT_STATUSES = ["Booked", "Pending Review", "Approved"];
+const ACTIVE_VISIT_STATUSES = ["Confirmed", "Booked", "Pending Review", "Approved"];
 const MAX_REASON_LENGTH = 500;
 const MAX_FARM_NAME_LENGTH = 120;
 
@@ -153,17 +155,12 @@ function createVisitationBookingRouter() {
     const { VisitationBooking, AvailableDate } = request.visitationModels;
     const input = validation.value;
     try {
-      const closed = await isDateClosed(AvailableDate, "visit", input.visitDate);
-      if (input.visitType === "Regular" && closed) {
-        throw new HttpError(
-          409,
-          "That date has been closed. Please choose another date.",
-        );
-      }
+      // Regular visits check the date when it is reserved below. A special
+      // request on a weekend is only for a weekend the farm has closed.
       if (
         input.visitType === "Special" &&
         isWeekendDate(input.visitDate) &&
-        !closed
+        !(await isDateClosed(AvailableDate, "visit", input.visitDate))
       ) {
         throw new HttpError(
           400,
@@ -180,10 +177,14 @@ function createVisitationBookingRouter() {
         throw new HttpError(409, "You already have a visit booked on this date.");
       }
 
-      const status = input.visitType === "Special" ? "Pending Review" : "Booked";
-      const visit = await saveWithUniqueReference(
+      // Regular visits are confirmed automatically and reserve their date.
+      // Special requests wait for the admin, who reserves the date on approval.
+      const status = input.visitType === "Special" ? "Pending Review" : "Confirmed";
+      const bookingId = new mongoose.Types.ObjectId();
+      const createVisit = () => saveWithUniqueReference(
         (reference) =>
           new VisitationBooking({
+            _id: bookingId,
             ...input,
             customer_id: authUser.id,
             reference,
@@ -194,14 +195,21 @@ function createVisitationBookingRouter() {
                 changedBy: authUser.id,
                 changedAt: new Date(),
                 note:
-                  status === "Booked"
-                    ? "Visitation booked by customer."
+                  status === "Confirmed"
+                    ? "Visit confirmed automatically on submission."
                     : "Special date requested by customer.",
               },
             ],
           }),
         "VS",
       );
+      const visit = status === "Confirmed"
+        ? await saveWithReservedDate(
+          AvailableDate,
+          { bookingKind: "visit", date: input.visitDate, bookingId },
+          createVisit,
+        )
+        : await createVisit();
       return response.status(201).json({ visit: serializeVisitation(visit) });
     } catch (error) {
       return handleRouteError(response, error, "Visitation booking creation");

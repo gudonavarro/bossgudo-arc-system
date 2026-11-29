@@ -18,13 +18,13 @@ import {
 import { PACKAGE_CODE_PATTERN } from "../models/service-package";
 import { packageSnapshot } from "./service-package";
 import { BOOKING_STATUSES } from "../models/service-booking";
+import { saveWithReservedDate } from "./date-availability";
 import {
   HttpError,
   OBJECT_ID_PATTERN,
   bookingCents,
   bookingIdentifierFilter,
   handleRouteError,
-  isDateClosed,
   isDuplicateKeyError,
   isWeekendDate,
   paginationMeta,
@@ -262,8 +262,9 @@ function expectedPaymentCents(booking, { paymentTarget, amountCents }) {
     if (paid >= deposit) {
       throw new HttpError(409, "The initial deposit has already been paid.");
     }
-    if (booking.bookingStatus !== "Approved") {
-      throw new HttpError(409, "The deposit can only be paid for an approved booking.");
+    // New bookings are Confirmed on submission; older ones may still be Approved.
+    if (!["Approved", "Confirmed"].includes(booking.bookingStatus)) {
+      throw new HttpError(409, "The deposit can only be paid for a confirmed booking.");
     }
     expected = deposit - paid;
     if (amountCents < expected) {
@@ -304,12 +305,6 @@ function createServiceBookingRouter() {
     const { ServiceBooking, AvailableDate, ServicePackage } = request.bookingModels;
     const input = validation.value;
     try {
-      if (await isDateClosed(AvailableDate, "service", input.serviceDate)) {
-        throw new HttpError(
-          409,
-          "That service date is closed. Please choose another date.",
-        );
-      }
       if (input.packageCode) {
         // Only active catalog packages can be booked, at their stored price.
         const servicePackage = await ServicePackage.findOne({
@@ -339,9 +334,14 @@ function createServiceBookingRouter() {
 
       const totalCents = input.packagePriceCents + input.customizationFeeCents;
       const now = new Date();
-      const booking = await saveWithUniqueReference(
+      // The date is reserved first; the reservation fails if the date is
+      // booked or closed, and is released again if the booking is not saved.
+      const bookingId = new mongoose.Types.ObjectId();
+      const reservation = { bookingKind: "service", date: input.serviceDate, bookingId };
+      const booking = await saveWithReservedDate(AvailableDate, reservation, () => saveWithUniqueReference(
         (reference) =>
           new ServiceBooking({
+            _id: bookingId,
             customer_id: authUser.id,
             reference,
             serviceType: input.serviceType,
@@ -358,10 +358,10 @@ function createServiceBookingRouter() {
             totalAmount: fromCents(totalCents),
             depositAmount: fromCents(depositFor(totalCents)),
             paidAmount: fromCents(0),
-            // Service bookings are accepted automatically on submission so
-            // the customer can pay the 50% deposit right away; the booking
-            // becomes Confirmed once the owner verifies that deposit.
-            bookingStatus: "Approved",
+            // Bookings are confirmed automatically once saved, and the date
+            // is reserved for this customer. The 50% deposit is verified
+            // separately and does not change the booking status.
+            bookingStatus: "Confirmed",
             paymentStatus: "Unpaid",
             statusHistory: [
               {
@@ -371,13 +371,13 @@ function createServiceBookingRouter() {
                 note: "Booking submitted by customer.",
               },
               {
-                status: "Approved",
+                status: "Confirmed",
                 changedAt: now,
-                note: "Booking accepted automatically on submission.",
+                note: "Booking confirmed automatically on submission.",
               },
             ],
           }),
-      );
+      ));
       return response.status(201).json({ booking: serializeBooking(booking) });
     } catch (error) {
       return handleRouteError(response, error, "Service booking creation");

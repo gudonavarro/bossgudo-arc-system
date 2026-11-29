@@ -11,6 +11,24 @@ import { getVisitationBookingModel } from "../models/visitation-booking";
 import { closeMongo } from "../utils/mongodb";
 import { connectMongoose } from "../utils/mongoose";
 
+/**
+ * Builds the available_dates indexes and waits for them. Date reservations
+ * depend on the unique (date, bookingKind) index to stop two customers from
+ * booking the same date, so a failure is reported loudly instead of being
+ * left to Mongoose's silent background index build.
+ */
+async function ensureAvailableDateIndexes(AvailableDate: ReturnType<typeof getAvailableDateModel>) {
+  try {
+    await AvailableDate.createIndexes();
+  } catch (error) {
+    const errorName = error instanceof Error ? error.name : "UnknownError";
+    console.error(
+      "available_dates unique index could not be created; double bookings are not prevented until it exists. Check the collection for duplicate date records.",
+      errorName,
+    );
+  }
+}
+
 export default defineNitroPlugin(async (nitroApp) => {
   const { mongodbUri, mongodbDatabase } = useRuntimeConfig();
   if (!mongodbUri) {
@@ -24,7 +42,7 @@ export default defineNitroPlugin(async (nitroApp) => {
     getServiceBookingModel(connection);
     getPaymentModel(connection);
     getVisitationBookingModel(connection);
-    getAvailableDateModel(connection);
+    await ensureAvailableDateIndexes(getAvailableDateModel(connection));
     await removeLegacyPackageNameUniqueness(getServicePackageModel(connection));
   } catch (error) {
     const errorName = error instanceof Error ? error.name : "UnknownError";

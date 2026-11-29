@@ -15,6 +15,7 @@
     "seed:contact-faq": "jiti scripts/seed-contact-faq.js",
     "seed:packages": "jiti scripts/seed-service-packages.js",
     "migrate:simplify-schema": "jiti scripts/migrate-simplify-schema.js",
+    "migrate:booked-dates": "jiti scripts/migrate-booked-dates.js",
     "test": "node --test"
   },
   "engines": {

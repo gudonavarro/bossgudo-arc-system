@@ -101,6 +101,32 @@ enforce authorization independently. The application currently includes
 server-side auth and MongoDB integrations for its existing customer flows; the
 admin-login placeholder does not add or change those integrations.
 
+## Booking calendar availability
+
+Service and visit dates are stored in the `available_dates` collection, one
+record per date and calendar (`service` or `visit`). Weekend dates are open
+unless a record says otherwise:
+
+- `Closed`: the admin closed the date in Calendar Controls.
+- `Booked`: a booking holds the date. A service booking or regular visit is
+  Confirmed as soon as it is saved, and its date is reserved at the same time.
+  Payment verification is separate and does not change the reservation.
+- `Open`: the admin reopened the date, or a cancelled booking released it.
+
+A unique index on `date` + `bookingKind` guarantees that only one booking can
+hold a date, even when customers submit at the same moment. The server builds
+it at startup and logs an error if it cannot. Cancelling or rejecting a booking
+frees its date; a booked date cannot be reopened or closed by the admin.
+
+Customers read `GET /api/available-dates`; the admin uses
+`GET /api/admin/available-dates` and `PUT /api/admin/available-dates/:kind/:date`
+with `{ "status": "Open" | "Closed" }`.
+
+After deploying this feature, reserve the dates of bookings made before it
+with `npm run migrate:booked-dates -- --dry-run` (preview) and then
+`npm run migrate:booked-dates`. It is safe to rerun. If two existing bookings
+share a date, the earliest keeps it and the other is listed for review.
+
 ## Server-side Gmail email service
 
 The reusable server-side email utility sends plain-text, HTML, or multipart
