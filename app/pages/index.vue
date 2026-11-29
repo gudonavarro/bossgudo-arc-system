@@ -150,9 +150,9 @@ const faqs = [
 </script>
 
 <template>
-  <div class="bg-base-100">
+  <div class="bg-base-200">
     <!-- Hero -->
-    <section class="border-b border-base-300 bg-base-100" aria-labelledby="hero-title">
+    <section class="border-b border-base-300 bg-primary/5" aria-labelledby="hero-title">
       <div class="mx-auto grid max-w-7xl items-center gap-10 px-4 pt-10 pb-14 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-14 lg:px-8 lg:pt-16 lg:pb-20">
         <div>
           <p class="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">
@@ -246,7 +246,7 @@ const faqs = [
     </section>
 
     <!-- Package highlights (live catalog) -->
-    <section class="bg-base-200 py-16 lg:py-20" aria-labelledby="packages-title">
+    <section class="bg-primary/5 py-16 lg:py-20" aria-labelledby="packages-title">
       <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div class="flex flex-wrap items-end justify-between gap-4">
           <div class="max-w-2xl">
@@ -375,14 +375,14 @@ const faqs = [
     </section>
 
     <!-- Australian Red Claw -->
-    <section class="bg-neutral py-16 text-neutral-content lg:py-20" aria-labelledby="arc-title">
+    <section class="bg-secondary py-16 text-secondary-content lg:py-20" aria-labelledby="arc-title">
       <div class="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:px-8">
         <div>
           <p class="text-sm font-semibold text-accent-soft">The species</p>
-          <h2 id="arc-title" class="mt-1 text-3xl font-bold tracking-tight text-neutral-content sm:text-4xl">
+          <h2 id="arc-title" class="mt-1 text-3xl font-bold tracking-tight text-secondary-content sm:text-4xl">
             Australian Red Claw crayfish
           </h2>
-          <p class="mt-5 leading-relaxed text-neutral-content/75">
+          <p class="mt-5 leading-relaxed text-secondary-content/75">
             The Australian Red Claw (<em>Cherax quadricarinatus</em>) is a
             freshwater crayfish named for the red patch on the claws of mature
             males. Boss Gudo supplies Red Claw stock in several sizes, from
@@ -398,20 +398,20 @@ const faqs = [
           >
         </div>
         <div class="lg:pt-10">
-          <h3 class="text-sm font-semibold text-neutral-content/75">Available stock sizes</h3>
-          <ul class="mt-4 divide-y divide-neutral-content/10 border-y border-neutral-content/10">
+          <h3 class="text-sm font-semibold text-secondary-content/75">Available stock sizes</h3>
+          <ul class="mt-4 divide-y divide-secondary-content/10 border-y border-secondary-content/10">
             <li v-for="size in stockSizes" :key="size.name" class="flex items-center justify-between gap-4 py-4">
-              <span class="font-medium text-neutral-content">{{ size.name }}</span>
-              <span class="text-sm text-neutral-content/75">{{ size.detail }}</span>
+              <span class="font-medium text-secondary-content">{{ size.name }}</span>
+              <span class="text-sm text-secondary-content/75">{{ size.detail }}</span>
             </li>
           </ul>
-          <p class="mt-4 text-sm text-neutral-content/75">Prices and availability are answered by the ARC Assistant from the farm’s latest price list.</p>
+          <p class="mt-4 text-sm text-secondary-content/75">Prices and availability are answered by the ARC Assistant from the farm’s latest price list.</p>
           <div class="mt-6 flex flex-wrap gap-3">
-            <button type="button" class="btn btn-primary" @click="openAssistant">
+            <button type="button" class="btn bg-secondary-content text-secondary hover:bg-secondary-content/90" @click="openAssistant">
               <AppIcon name="message-circle" />
               Ask about current prices
             </button>
-            <NuxtLink to="/shop" class="btn btn-ghost text-neutral-content hover:bg-neutral-content/10">
+            <NuxtLink to="/shop" class="btn btn-outline border-secondary-content/45 text-secondary-content hover:border-secondary-content hover:bg-secondary-content/10">
               Pond setups for Red Claw
             </NuxtLink>
           </div>
@@ -435,7 +435,7 @@ const faqs = [
     </section>
 
     <!-- Why choose us -->
-    <section class="bg-base-200 py-16 lg:py-20" aria-labelledby="why-title">
+    <section class="bg-primary/5 py-16 lg:py-20" aria-labelledby="why-title">
       <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div class="max-w-2xl">
           <p class="text-sm font-semibold text-primary">Why choose us</p>
@@ -496,7 +496,7 @@ const faqs = [
         </ul>
         <div class="mt-8 flex flex-wrap gap-3">
           <NuxtLink to="/booking" class="btn bg-primary-content text-primary hover:bg-primary-content/90">Book now</NuxtLink>
-          <a :href="MAPS_URL" target="_blank" rel="noopener noreferrer" class="btn btn-ghost text-primary-content hover:bg-primary-content/10">
+          <a :href="MAPS_URL" target="_blank" rel="noopener noreferrer" class="btn btn-outline border-primary-content/45 text-primary-content hover:border-primary-content hover:bg-primary-content/10">
             <AppIcon name="map-pin" size="size-4" />
             Open in Maps
           </a>

@@ -33,13 +33,13 @@ shared.
 | Role | Token | Value | Used for |
 |------|-------|-------|----------|
 | Primary | `primary` | `#2e6a43` | Main buttons, links, active states, focus ring, navbar |
-| Secondary | `secondary` | `#1f4d31` | Supporting dark green for secondary elements and tints |
+| Secondary | `secondary` | `#1f4d31` | Supporting dark green: secondary elements and featured dark sections (Red Claw section on the home page) |
 | Accent | `accent` | `#b3322a` | Red Claw red for highlights: *Most popular*, *NEW*, freebies |
 | Accent (on dark) | `accent-soft` | `#e8a39d` | Accent text on dark green or near-black sections |
 | Background | `base-200` | `#f4f6f1` | Page background |
 | Surface | `base-100` | `#ffffff` | Cards, panels, modals, inputs |
 | Border | `base-300` | `#e2e8de` | Borders, dividers, table lines |
-| Dark surface | `neutral` | `#1e2b23` | Footer, toast, dark home section, lightbox backdrop |
+| Dark surface | `neutral` | `#1e2b23` | Footer, toast, lightbox backdrop |
 | Text | `base-content` | `#1b2a20` | Body text and headings |
 | Success | `success` | `#2f7d4c` | Paid, confirmed, available |
 | Warning | `warning` | `#9a6614` | Pending, needs attention (darkened from `#b7791f`) |
@@ -61,12 +61,14 @@ Use only these four levels of `text-base-content`:
 
 On dark surfaces use the matching `*-content` colour:
 
-- On `neutral` (near-black green): full strength, `/90` or `/75`.
+- On `neutral` (near-black green) or `secondary` (dark green): full strength, `/90` or `/75`.
 - On `primary` (brand green): full strength or `/90`. At `/75` it drops to
   4.4:1, which is too low for small text.
 
 ### Tints and states
 
+- Page sections sit on `base-200`. To set a section apart, tint it with
+  `bg-primary/5` instead of white. Keep white (`base-100`) for cards and panels.
 - Tinted backgrounds for icons use `/10` of the colour. Large soft panels,
   such as the freebie list, use `/5`.
 - Overlays on coloured surfaces (hover on the navbar, footer buttons, chat
