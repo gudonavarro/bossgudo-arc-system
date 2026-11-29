@@ -3824,9 +3824,13 @@ function faqCardMarkup(faq) {
   const statusClass = active ? "badge-success" : "badge-neutral";
   const statusLabel = active ? "Active" : "Inactive";
   const actionLabel = active ? "Deactivate" : "Activate";
+  const linkMarkup =
+    faq.link?.label && faq.link?.href
+      ? `<p class="muted mt-2 text-xs">Link: ${safe(faq.link.label)} → ${safe(faq.link.href)}</p>`
+      : "";
   return `<article class="px-5 py-4"><div class="admin-header"><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><h3 class="font-semibold">${safe(faq.question)}</h3><span class="badge badge-soft badge-sm ${statusClass}">${statusLabel}</span></div><div class="chips mt-2">${keywords
     .map((keyword) => `<span class="badge badge-ghost badge-sm">${safe(keyword)}</span>`)
-    .join("")}</div></div><div class="mini-actions"><button class="btn btn-xs" onclick="openFaqForm('${faqId}')">${icon("pencil", "size-3.5")}Edit</button><button class="btn btn-xs" onclick="toggleFaq('${faqId}',${!active})" ${faqSaving ? "disabled" : ""}>${actionLabel}</button><button class="btn btn-ghost btn-xs text-error" onclick="deleteFaq('${faqId}')" ${faqSaving ? "disabled" : ""}>${icon("trash", "size-3.5")}Delete</button></div></div><p class="mt-2 text-sm whitespace-pre-wrap text-base-content/75">${safe(faq.answer)}</p></article>`;
+    .join("")}</div>${linkMarkup}</div><div class="mini-actions"><button class="btn btn-xs" onclick="openFaqForm('${faqId}')" ${faqSaving ? "disabled" : ""}>${icon("pencil", "size-3.5")}Edit</button><button class="btn btn-xs" onclick="toggleFaq('${faqId}',${!active})" ${faqSaving ? "disabled" : ""}>${actionLabel}</button><button class="btn btn-ghost btn-xs text-error" onclick="deleteFaq('${faqId}')" ${faqSaving ? "disabled" : ""}>${icon("trash", "size-3.5")}Delete</button></div></div><p class="mt-2 text-sm whitespace-pre-wrap text-base-content/75">${safe(faq.answer)}</p></article>`;
 }
 
 function faqContentMarkup() {
@@ -3929,25 +3933,26 @@ async function saveFaq(id) {
   }
 }
 
+/** Activates or deactivates an FAQ. Inactive FAQs are not used by the assistant. */
 async function toggleFaq(id, active) {
   if (faqSaving) return;
   faqSaving = true;
+  refreshFaqList();
   try {
-    const result = await faqApiRequest(
+    await faqApiRequest(
       `/api/admin/faqs/${encodeURIComponent(id)}`,
       {
         method: "PATCH",
         body: JSON.stringify({ active }),
       },
     );
-    faqs = faqs.map((faq) => (faq._id === id ? result.faq : faq));
-    toast(active ? "FAQ activated." : "FAQ deactivated.");
-    faqSaving = false;
-    render();
+    toast(active ? "FAQ activated. The assistant can use it again." : "FAQ deactivated. The assistant will no longer use it.");
   } catch (error) {
     toast(error instanceof Error ? error.message : "Unable to update FAQ.");
   } finally {
     faqSaving = false;
+    // Reload so the counts and the Active / Inactive filter stay correct.
+    reloadFaqs();
   }
 }
 
@@ -3960,18 +3965,17 @@ async function deleteFaq(id) {
   });
   if (!confirmed || faqSaving) return;
   faqSaving = true;
+  refreshFaqList();
   try {
     await faqApiRequest(`/api/admin/faqs/${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
-    faqs = faqs.filter((faq) => faq._id !== id);
-    toast("FAQ deleted.");
-    faqSaving = false;
-    render();
+    toast("FAQ deleted. The assistant will no longer use it.");
   } catch (error) {
     toast(error instanceof Error ? error.message : "Unable to delete FAQ.");
   } finally {
     faqSaving = false;
+    reloadFaqs();
   }
 }
 
