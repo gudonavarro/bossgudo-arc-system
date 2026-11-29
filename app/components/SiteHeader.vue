@@ -30,29 +30,30 @@ watch(
 </script>
 
 <template>
-  <header class="site-header sticky top-0 z-40 w-full border-b border-base-300 bg-base-100/95 backdrop-blur">
-    <div class="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:h-18 lg:px-8">
+  <header class="site-header sticky top-0 z-40 w-full shadow-md">
+    <!-- Three areas on large screens: brand (left), links (middle), account (right). -->
+    <div class="flex h-18 w-full items-center gap-3 px-4 sm:px-6 lg:grid lg:h-22 lg:grid-cols-[1fr_auto_1fr] lg:px-10 xl:px-14">
       <NuxtLink to="/" class="flex min-w-0 items-center gap-3 rounded-lg" aria-label="BOSSGUDO A.R.C. AQUA FARM home">
         <img
           src="/images/boss-gudo-logo.png"
           alt=""
-          class="size-10 shrink-0 rounded-full"
-          width="40"
-          height="40"
+          class="size-11 shrink-0 rounded-full bg-white p-0.5 lg:size-13"
+          width="52"
+          height="52"
         >
         <span class="leading-tight">
-          <span class="block text-base font-bold tracking-tight">BOSSGUDO</span>
-          <span class="block text-[0.68rem] font-semibold tracking-[0.16em] text-primary uppercase">A.R.C. Aqua Farm</span>
+          <span class="block font-display text-lg font-bold tracking-tight lg:text-xl">BOSSGUDO</span>
+          <span class="brand-tagline block text-[0.7rem] font-semibold tracking-[0.16em] uppercase">A.R.C. Aqua Farm</span>
         </span>
       </NuxtLink>
 
-      <nav id="mainNav" class="nav ml-auto hidden items-center gap-1 lg:flex" aria-label="Main navigation">
+      <nav id="mainNav" class="nav hidden items-center gap-1 lg:flex" aria-label="Main navigation">
         <NuxtLink
           v-for="item in links"
           :key="item.to"
           :to="item.to"
           :data-page="item.page"
-          class="nav-link rounded-lg px-3 py-2 text-[0.95rem] font-medium text-base-content/75 transition-colors hover:bg-primary/5 hover:text-primary"
+          class="nav-link rounded-lg px-4 py-2 text-base font-medium"
         >
           {{ item.label }}
         </NuxtLink>
@@ -60,41 +61,41 @@ watch(
           v-if="isCustomer"
           to="/mybookings"
           data-page="mybookings"
-          class="nav-link inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[0.95rem] font-medium text-base-content/75 transition-colors hover:bg-primary/5 hover:text-primary"
+          class="nav-link inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-base font-medium"
         >
           My Bookings
           <span data-nav-badge class="badge badge-secondary badge-sm" hidden />
         </NuxtLink>
       </nav>
 
-      <div class="ml-auto flex items-center gap-2 lg:ml-4">
+      <div class="ml-auto flex items-center justify-end gap-2">
         <template v-if="isCustomer">
-          <span class="hidden items-center gap-2 text-sm text-base-content/70 xl:inline-flex">
+          <span class="hidden items-center gap-2 text-sm opacity-80 xl:inline-flex">
             <AppIcon name="user" size="size-4" />
             {{ firstName }}
           </span>
-          <NuxtLink :to="logoutTarget" class="btn btn-ghost btn-sm hidden sm:inline-flex">
+          <NuxtLink :to="logoutTarget" class="nav-btn-outline btn hidden sm:inline-flex">
             <AppIcon name="log-out" size="size-4" />
             Log out
           </NuxtLink>
         </template>
         <template v-else-if="isAdmin">
-          <NuxtLink to="/admin" class="btn btn-sm btn-primary hidden sm:inline-flex">
+          <NuxtLink to="/admin" class="nav-btn btn hidden sm:inline-flex">
             <AppIcon name="layout-dashboard" size="size-4" />
             Dashboard
           </NuxtLink>
-          <NuxtLink :to="logoutTarget" class="btn btn-ghost btn-sm hidden sm:inline-flex">
+          <NuxtLink :to="logoutTarget" class="nav-btn-outline btn hidden sm:inline-flex">
             Log out
           </NuxtLink>
         </template>
-        <NuxtLink v-else to="/customer-login" class="btn btn-primary btn-sm hidden sm:inline-flex">
+        <NuxtLink v-else to="/customer-login" class="nav-btn btn hidden sm:inline-flex">
           <AppIcon name="log-in" size="size-4" />
           Log in
         </NuxtLink>
 
         <button
           type="button"
-          class="btn btn-square btn-ghost lg:hidden"
+          class="btn btn-square btn-ghost text-inherit lg:hidden"
           :aria-expanded="menuOpen"
           aria-controls="mobileNav"
           :aria-label="menuOpen ? 'Close menu' : 'Open menu'"
@@ -108,10 +109,10 @@ watch(
     <nav
       v-show="menuOpen"
       id="mobileNav"
-      class="nav border-t border-base-300 bg-base-100 text-base-content shadow-lg lg:hidden"
+      class="nav mobile-nav border-t shadow-lg lg:hidden"
       aria-label="Mobile navigation"
     >
-      <ul class="menu mx-auto w-full max-w-7xl gap-1 px-4 py-3 text-base">
+      <ul class="menu w-full gap-1 px-4 py-3 text-base sm:px-6">
         <li v-for="item in links" :key="item.to">
           <NuxtLink :to="item.to" :data-page="item.page" class="py-3">
             <AppIcon :name="item.icon" />
@@ -131,12 +132,12 @@ watch(
             Admin dashboard
           </NuxtLink>
         </li>
-        <li class="mt-2 border-t border-base-300 pt-2">
+        <li class="mobile-nav-divider mt-2 border-t pt-2">
           <NuxtLink v-if="isAuthenticated" :to="logoutTarget" class="py-3">
             <AppIcon name="log-out" />
             Log out
           </NuxtLink>
-          <NuxtLink v-else to="/customer-login" class="py-3 font-semibold text-primary">
+          <NuxtLink v-else to="/customer-login" class="mobile-login py-3 font-semibold">
             <AppIcon name="log-in" />
             Log in or create an account
           </NuxtLink>
@@ -147,10 +148,91 @@ watch(
 </template>
 
 <style scoped>
+/* Navbar colours come from the site theme (brand green with white text). */
+.site-header {
+  --nav-bg: var(--color-primary);
+  --nav-text: var(--color-primary-content);
+  --nav-accent: var(--color-primary-content);
+  background: var(--nav-bg);
+  color: var(--nav-text);
+}
+
+.brand-tagline {
+  color: color-mix(in oklab, var(--nav-text) 75%, transparent);
+}
+
+/* Desktop links: soft white text, white underline on the current page. */
+.nav-link {
+  position: relative;
+  color: color-mix(in oklab, var(--nav-text) 80%, transparent);
+  transition: color 0.15s, background-color 0.15s;
+}
+
+.nav-link:hover {
+  color: var(--nav-text);
+  background: rgb(255 255 255 / 0.08);
+}
+
 .nav-link.router-link-exact-active,
 .nav-link.active {
-  color: var(--color-primary);
-  background: color-mix(in oklab, var(--color-primary) 8%, transparent);
+  color: var(--nav-text);
   font-weight: 600;
+}
+
+.nav-link.router-link-exact-active::after,
+.nav-link.active::after {
+  content: "";
+  position: absolute;
+  right: 1rem;
+  bottom: 0.2rem;
+  left: 1rem;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--nav-accent);
+}
+
+/* Log in / Dashboard button: white fill with green text. */
+.nav-btn {
+  border-color: var(--nav-text);
+  background: var(--nav-text);
+  color: var(--nav-bg);
+}
+
+.nav-btn:hover {
+  border-color: var(--color-base-200);
+  background: var(--color-base-200);
+}
+
+/* Log out button: outlined so it is less prominent. */
+.nav-btn-outline {
+  border-color: color-mix(in oklab, var(--nav-text) 45%, transparent);
+  background: transparent;
+  color: var(--nav-text);
+}
+
+.nav-btn-outline:hover {
+  border-color: var(--nav-text);
+  background: rgb(255 255 255 / 0.08);
+}
+
+/* Mobile menu uses the same green. */
+.mobile-nav {
+  border-color: rgb(255 255 255 / 0.12);
+  background: var(--nav-bg);
+  color: var(--nav-text);
+}
+
+.mobile-nav-divider {
+  border-color: rgb(255 255 255 / 0.12);
+}
+
+.mobile-nav a.router-link-exact-active,
+.mobile-nav a.active {
+  background: rgb(255 255 255 / 0.1);
+  font-weight: 600;
+}
+
+.mobile-login {
+  color: var(--nav-text);
 }
 </style>

@@ -35,7 +35,7 @@ withDefaults(
   <main
     class="grid bg-base-200"
     :class="[
-      withHeader ? 'min-h-[calc(100dvh-4rem)] lg:min-h-[calc(100dvh-5rem)]' : 'min-h-dvh',
+      withHeader ? 'min-h-[calc(100dvh-4.5rem)] lg:min-h-[calc(100dvh-5.5rem)]' : 'min-h-dvh',
       evenColumns ? 'lg:grid-cols-2' : 'lg:grid-cols-[1fr_minmax(28rem,36rem)]',
     ]"
   >
