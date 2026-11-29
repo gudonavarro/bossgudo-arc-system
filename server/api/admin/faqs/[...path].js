@@ -43,7 +43,10 @@ export default defineEventHandler(async (event) => {
       return Array.isArray(value) ? value.join(", ") : value;
     },
   });
-  request.url = (request.url ?? "/").replace(/^\/api\/admin\/faqs/, "") || "/";
+  // Keep the router path absolute, so "/api/admin/faqs?search=x" becomes
+  // "/?search=x" rather than "?search=x", which no route would match.
+  const routerUrl = (request.url ?? "/").replace(/^\/api\/admin\/faqs/, "");
+  request.url = routerUrl.startsWith("/") ? routerUrl : `/${routerUrl}`;
   return new Promise((resolve, reject) => {
     app(request, event.node.res, (error) => {
       if (error) {
