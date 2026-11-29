@@ -3818,7 +3818,8 @@ function faqSummaryText() {
 }
 
 function faqCardMarkup(faq) {
-  const active = faq.active !== false;
+  // Same rule as the chatbot: only FAQs saved as active are used.
+  const active = faq.active === true;
   const faqId = safe(faq._id);
   const keywords = Array.isArray(faq.keywords) ? faq.keywords : [];
   const statusClass = active ? "badge-success" : "badge-neutral";
@@ -3860,11 +3861,22 @@ async function testFaq() {
   }
   resultElement.textContent = "Checking active FAQ answers...";
   try {
+    // The same endpoint and saved answers customers use in the chat.
     const result = await faqApiRequest("/api/chatbot/message", {
       method: "POST",
       body: JSON.stringify({ message }),
     });
-    resultElement.textContent = result.answer;
+    if (!result.matched) {
+      resultElement.innerHTML = `<p class="text-xs font-semibold text-base-content/65">No active FAQ matched, so the assistant gives its standard reply:</p><p class="mt-1">${safe(result.answer)}</p>`;
+      return;
+    }
+    let question = faqs.find((faq) => faq._id === result.faqId)?.question;
+    if (!question && result.faqId) {
+      const lookup = await faqApiRequest(`/api/admin/faqs/${encodeURIComponent(result.faqId)}`).catch(() => null);
+      question = lookup?.faq?.question;
+    }
+    const link = result.link ? `<p class="mt-2 text-xs">Link shown: <strong>${safe(result.link.label)}</strong> → ${safe(result.link.href)}</p>` : "";
+    resultElement.innerHTML = `<p class="text-xs font-semibold text-base-content/65">Matched FAQ: ${safe(question || "an active FAQ")}</p><p class="mt-1">${safe(result.answer)}</p>${link}`;
   } catch (error) {
     resultElement.textContent =
       error instanceof Error ? error.message : "Unable to test the assistant.";

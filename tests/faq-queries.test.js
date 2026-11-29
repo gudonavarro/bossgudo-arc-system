@@ -16,10 +16,10 @@ test("the list filter has no conditions by default", () => {
   assert.deepEqual([...FAQ_STATUSES], ["all", "active", "inactive"]);
 });
 
-test("status filters keep active or inactive FAQs", () => {
-  // FAQs without an active flag count as active, like the schema default.
-  assert.deepEqual(buildFaqListFilter({ status: "active" }), { active: { $ne: false } });
-  assert.deepEqual(buildFaqListFilter({ status: "inactive" }), { active: false });
+test("status filters follow the chatbot's active rule", () => {
+  // The chatbot loads { active: true }; anything else is not used by it.
+  assert.deepEqual(buildFaqListFilter({ status: "active" }), { active: true });
+  assert.deepEqual(buildFaqListFilter({ status: "inactive" }), { active: { $ne: true } });
 });
 
 test("every search word must match the question, answer or keywords", () => {
@@ -61,7 +61,7 @@ test("listFaqs returns the filtered FAQs with their link and the counts", async 
   const result = await listFaqs(faqModel, { search: "shop", status: "active" });
   assert.equal(result.faqs[0].link.href, "/shop");
   assert.deepEqual(result.counts, { total: 1, active: 1, inactive: 0 });
-  assert.equal(call.filter.active.$ne, false);
+  assert.equal(call.filter.active, true);
   assert.match(call.fields, /\blink\b/);
   assert.equal(call.fields, FAQ_FIELDS);
   assert.deepEqual(call.order, { createdAt: -1, _id: 1 });

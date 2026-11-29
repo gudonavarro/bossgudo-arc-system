@@ -58,7 +58,7 @@ function createFaqApp({
     },
     async aggregate() {
       if (findError) throw findError;
-      const active = faqRecords.filter((faq) => faq.active !== false).length;
+      const active = faqRecords.filter((faq) => faq.active === true).length;
       return [
         { _id: true, count: active },
         { _id: false, count: faqRecords.length - active },
@@ -205,7 +205,7 @@ test("passes search and status to the FAQ query and validates them", async () =>
     .set("Cookie", `bossgudo_session=${token}`)
     .expect(200);
   const { filter } = queryCalls.at(-1);
-  assert.equal(filter.active, false);
+  assert.deepEqual(filter.active, { $ne: true });
   assert.ok(filter.$and[0].$or[0].question.test("Crayfish"));
 
   for (const query of ["status=hidden", "status=active&status=inactive", `search=${"a".repeat(101)}`]) {

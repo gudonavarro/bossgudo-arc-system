@@ -15,13 +15,14 @@ function escapeRegExp(text) {
 
 /**
  * Builds the list filter. Every search word must appear in the question,
- * the answer or one of the keywords; the status filter keeps active or
- * inactive FAQs only.
+ * the answer or one of the keywords. "Active" uses the chatbot's own rule
+ * (`active: true`, see server/api/chatbot/message.post.js), so the admin
+ * page shows exactly the FAQs the assistant can answer with.
  */
 function buildFaqListFilter({ search = "", status = "all" } = {}) {
   const filter = {};
-  if (status === "active") filter.active = { $ne: false };
-  if (status === "inactive") filter.active = false;
+  if (status === "active") filter.active = true;
+  if (status === "inactive") filter.active = { $ne: true };
 
   const terms = search.trim().split(/\s+/).filter(Boolean).slice(0, MAX_SEARCH_TERMS);
   if (terms.length > 0) {
@@ -36,7 +37,7 @@ function buildFaqListFilter({ search = "", status = "all" } = {}) {
 /** Active and inactive totals across all FAQs, for the page header. */
 async function countFaqsByStatus(faqModel) {
   const groups = await faqModel.aggregate([
-    { $group: { _id: { $ne: ["$active", false] }, count: { $sum: 1 } } },
+    { $group: { _id: { $eq: ["$active", true] }, count: { $sum: 1 } } },
   ]);
   const active = groups.find((group) => group._id === true)?.count ?? 0;
   const inactive = groups.find((group) => group._id === false)?.count ?? 0;
