@@ -64,7 +64,7 @@ async function submit() {
 </script>
 
 <template>
-  <AuthLayout with-header label="Customer login form">
+  <AuthLayout with-header even-columns :show-photo="false" label="Customer login form">
     <div class="mb-6">
       <h1 class="text-2xl font-semibold tracking-tight">Login</h1>
       <p class="mt-1 text-sm text-base-content/65">Log in to book services and track your bookings.</p>

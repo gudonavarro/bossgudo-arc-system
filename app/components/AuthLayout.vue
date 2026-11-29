@@ -9,6 +9,10 @@ withDefaults(
     label?: string;
     /** Leaves room for the site header shown above login and register. */
     withHeader?: boolean;
+    /** Splits the page into two equal columns on large screens. */
+    evenColumns?: boolean;
+    /** Shows the farm photo behind the customer panel. */
+    showPhoto?: boolean;
   }>(),
   {
     eyebrow: "Sustainable aquaculture support",
@@ -21,31 +25,42 @@ withDefaults(
     ],
     variant: "customer",
     label: "Account form",
+    evenColumns: false,
+    showPhoto: true,
   },
 );
 </script>
 
 <template>
   <main
-    class="grid bg-base-200 lg:grid-cols-[1fr_minmax(28rem,36rem)]"
-    :class="withHeader ? 'min-h-[calc(100dvh-4rem)] lg:min-h-[calc(100dvh-5rem)]' : 'min-h-dvh'"
+    class="grid bg-base-200"
+    :class="[
+      withHeader ? 'min-h-[calc(100dvh-4rem)] lg:min-h-[calc(100dvh-5rem)]' : 'min-h-dvh',
+      evenColumns ? 'lg:grid-cols-2' : 'lg:grid-cols-[1fr_minmax(28rem,36rem)]',
+    ]"
   >
     <section
       class="relative hidden overflow-hidden lg:flex"
-      :class="variant === 'admin' ? 'bg-neutral' : 'bg-primary'"
+      :class="{
+        'bg-neutral': variant === 'admin',
+        'bg-primary': variant === 'customer' && showPhoto,
+        'bg-linear-to-br from-primary to-neutral': variant === 'customer' && !showPhoto,
+      }"
       aria-label="BOSSGUDO A.R.C. AQUA FARM"
     >
       <img
-        v-if="variant === 'customer'"
+        v-if="variant === 'customer' && showPhoto"
         src="/images/aquaculture-ponds.jpg"
         alt=""
         class="absolute inset-0 size-full object-cover"
       >
       <div
         class="absolute inset-0"
-        :class="variant === 'admin'
-          ? 'bg-[radial-gradient(circle_at_20%_20%,rgba(46,106,67,0.45),transparent_55%)]'
-          : 'bg-[#10261a]/80'"
+        :class="{
+          'bg-[radial-gradient(circle_at_20%_20%,rgba(46,106,67,0.45),transparent_55%)]': variant === 'admin',
+          'bg-[radial-gradient(circle_at_20%_20%,rgba(255,255,255,0.18),transparent_55%)]': variant === 'customer' && !showPhoto,
+          'bg-[#10261a]/80': variant === 'customer' && showPhoto,
+        }"
       />
       <div class="relative z-10 flex w-full flex-col justify-between p-12 text-white xl:p-16">
         <NuxtLink to="/" class="flex w-fit items-center gap-3">
