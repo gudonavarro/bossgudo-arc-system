@@ -1,5 +1,6 @@
 import express from "express";
 import { createRequire } from "node:module";
+import { FAQ_FIELDS, FAQ_STATUSES, listFaqs } from "./faq-queries.js";
 
 const require = createRequire(import.meta.url);
 const path = require("node:path");
@@ -8,9 +9,8 @@ const serverUtilsPath = (fileName) =>
 const { createAuthenticationMiddleware } = require(
   serverUtilsPath("authenticate.js"),
 );
-const FAQ_FIELDS =
-  "question keywords answer active createdBy updatedBy createdAt updatedAt";
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
+const MAX_SEARCH_LENGTH = 100;
 
 function getErrorName(error) {
   return error instanceof Error ? error.name : "UnknownError";
@@ -60,6 +60,24 @@ function validateKeywords(keywords) {
   return { value: values };
 }
 
+/** Reads the list query: optional search text and status filter. */
+function parseFaqListQuery(query) {
+  for (const key of ["search", "status"]) {
+    if (query[key] !== undefined && typeof query[key] !== "string") {
+      return { error: `${key} must be a single value.` };
+    }
+  }
+  const search = (query.search ?? "").trim();
+  if (search.length > MAX_SEARCH_LENGTH) {
+    return { error: `Search must be at most ${MAX_SEARCH_LENGTH} characters.` };
+  }
+  const status = query.status ?? "all";
+  if (!FAQ_STATUSES.includes(status)) {
+    return { error: "Status must be all, active or inactive." };
+  }
+  return { value: { search, status } };
+}
+
 function validateFaqInput(body, { partial = false } = {}) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return { error: "Provide FAQ details." };
@@ -104,13 +122,13 @@ function createFaqRouter() {
   });
 
   router.get("/", async (request, response) => {
+    const query = parseFaqListQuery(request.query);
+    if (query.error) {
+      return response.status(400).json({ error: query.error });
+    }
     try {
-      const faqs = await request.faqModel
-        .find({})
-        .select(FAQ_FIELDS)
-        .sort({ createdAt: -1, _id: 1 })
-        .lean();
-      return response.status(200).json({ faqs });
+      const { faqs, counts } = await listFaqs(request.faqModel, query.value);
+      return response.status(200).json({ faqs, counts });
     } catch (error) {
       console.error("FAQ list request failed:", getErrorName(error));
       return response.status(503).json({
@@ -185,7 +203,7 @@ function createFaqRouter() {
             updatedBy: request.authUser.id,
           },
         },
-        { new: true, runValidators: true },
+        { returnDocument: "after", runValidators: true },
       ).select(FAQ_FIELDS).lean();
       if (!faq) {
         return response.status(404).json({ error: "FAQ not found." });
@@ -229,4 +247,4 @@ function createFaqRouter() {
   return router;
 }
 
-export { createFaqRouter, validateFaqInput };
+export { createFaqRouter, parseFaqListQuery, validateFaqInput };

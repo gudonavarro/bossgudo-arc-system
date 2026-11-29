@@ -47,6 +47,14 @@ function createFaqApp({
         },
       };
     },
+    async aggregate() {
+      if (findError) throw findError;
+      const active = faqRecords.filter((faq) => faq.active !== false).length;
+      return [
+        { _id: true, count: active },
+        { _id: false, count: faqRecords.length - active },
+      ];
+    },
     findById(id) {
       queryCalls.push({ operation: "findById", id });
       return {
@@ -154,7 +162,10 @@ test("lists FAQs for an administrator without caching the response", async () =>
     .set("Cookie", `bossgudo_session=${token}`)
     .expect(200);
 
-  assert.deepEqual(response.body, { faqs: [createFaq()] });
+  assert.deepEqual(response.body, {
+    faqs: [createFaq()],
+    counts: { total: 1, active: 1, inactive: 0 },
+  });
   assert.deepEqual(queryCalls, [{ operation: "find", filter: {} }]);
   assert.equal(response.headers["cache-control"], "no-store");
 });
@@ -175,6 +186,26 @@ test("keeps inactive FAQs visible to administrators", async () => {
     .expect(200);
 
   assert.deepEqual(response.body.faqs, [activeFaq, inactiveFaq]);
+  assert.deepEqual(response.body.counts, { total: 2, active: 1, inactive: 1 });
+});
+
+test("passes search and status to the FAQ query and validates them", async () => {
+  const { app, token, queryCalls } = createFaqApp();
+  await request(app)
+    .get("/api/admin/faqs?search=crayfish&status=inactive")
+    .set("Cookie", `bossgudo_session=${token}`)
+    .expect(200);
+  const { filter } = queryCalls.at(-1);
+  assert.equal(filter.active, false);
+  assert.ok(filter.$and[0].$or[0].question.test("Crayfish"));
+
+  for (const query of ["status=hidden", "status=active&status=inactive", `search=${"a".repeat(101)}`]) {
+    const response = await request(app)
+      .get(`/api/admin/faqs?${query}`)
+      .set("Cookie", `bossgudo_session=${token}`)
+      .expect(400);
+    assert.ok(response.body.error, query);
+  }
 });
 
 test("reports FAQ database failures without exposing driver details", async () => {
@@ -354,7 +385,7 @@ test("updates FAQ content and activation with server-controlled audit fields", a
           updatedBy: adminId,
         },
       },
-      options: { new: true, runValidators: true },
+      options: { returnDocument: "after", runValidators: true },
     },
   ]);
 });
