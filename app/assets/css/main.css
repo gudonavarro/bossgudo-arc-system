@@ -461,6 +461,17 @@
   }
 }
 
+/*
+ * Admin dashboard: larger base size for readability. Every size in the app is
+ * in rem, so this scales text, buttons, tables and spacing evenly. Only the
+ * dashboard (/admin) is affected, not the admin login or the customer site.
+ */
+@layer base {
+  html:has(body[data-page="admin"]) {
+    font-size: 112.5%; /* 18px instead of 16px */
+  }
+}
+
 /* Admin dashboard: compact, data-oriented surfaces. */
 @layer components {
   .admin-title {
