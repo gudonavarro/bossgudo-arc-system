@@ -508,6 +508,17 @@ function pkgImg(x) {
   if (!x.image) return `<span class="pkg-placeholder" role="img" aria-label="${safe(x.name)} (no photo yet)">${icon("shrimp", "size-14")}</span>`;
   return `<img src="${safe(x.image)}" alt="${safe(x.name)}" loading="lazy" onerror="this.style.display='none'">`;
 }
+/**
+ * Shop card photo that opens in the photo lightbox, so customers can see the
+ * whole photo (the card crops it). Packages without a photo keep the
+ * placeholder. The link still points at the photo for modified clicks.
+ */
+function pkgImgLightbox(x) {
+  if (!x.image) return pkgImg(x);
+  const src = safe(x.image);
+  const name = safe(x.name);
+  return `<a href="${src}" target="_blank" rel="noopener" data-lightbox data-lightbox-title="${name}" aria-haspopup="dialog" aria-label="${name} photo (opens a larger view)" class="group absolute inset-0 block cursor-pointer"><img src="${src}" alt="${name}" loading="lazy" class="size-full object-cover transition-opacity group-hover:opacity-90" onerror="this.style.display='none'"><span class="badge pointer-events-none absolute right-3 bottom-3 gap-1 border-base-300 bg-base-100/90 text-xs font-medium opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">${icon("eye", "size-3")}View larger</span></a>`;
+}
 function customPrice(layersStr, w, h, filt) {
   const layers = Math.min(3, Math.max(1, Number.parseInt(layersStr, 10) || 1));
   const area = Math.max(1, Number(w) || 1) * Math.max(1, Number(h) || 1);
@@ -1888,7 +1899,7 @@ function adminCalendar() {
 }
 function pkgCardPublic(x) {
   const featured = x.featured ? `<span class="pkg-badge badge badge-accent gap-1">${icon("star", "size-3")}Most popular</span>` : "";
-  return `<article class="pkg-card"><div class="pkg-media">${pkgImg(x)}${featured}</div><div class="pkg-body"><h3>${safe(x.name)}</h3><p class="pkg-desc">${safe(x.description)}</p>${pkgChips(safe(x.layers), safe(x.dimensions))}${inclusionList(x)}<div class="pkg-foot"><div class="price-big"><small>Package price</small>${money(x.price)}</div><button class="btn btn-primary" onclick="choosePkgById('${x.id}')">Choose${icon("arrow-right")}</button></div></div></article>`;
+  return `<article class="pkg-card"><div class="pkg-media">${pkgImgLightbox(x)}${featured}</div><div class="pkg-body"><h3>${safe(x.name)}</h3><p class="pkg-desc">${safe(x.description)}</p>${pkgChips(safe(x.layers), safe(x.dimensions))}${inclusionList(x)}<div class="pkg-foot"><div class="price-big"><small>Package price</small>${money(x.price)}</div><button class="btn btn-primary" onclick="choosePkgById('${x.id}')">Choose${icon("arrow-right")}</button></div></div></article>`;
 }
 function pkgCardCustom() {
   return `<article class="pkg-card custom"><div class="pkg-media"><span class="pkg-placeholder">${icon("ruler", "size-14")}</span></div><div class="pkg-body"><h3>Custom Pond Design</h3><p class="pkg-desc">None of the packages fit? Choose 1–3 layers, enter your pond’s width and length, and decide on filtration.</p>${pkgChips("Up to 3 layers", "Your own size")}<div class="pkg-foot"><div class="price-big"><small>Price from your size</small>${money(pondRatePerSqmPerLayer)}<small>per m² per layer</small></div><button class="btn btn-primary" onclick="choosePkgById('custom')">Design${icon("arrow-right")}</button></div></div></article>`;
