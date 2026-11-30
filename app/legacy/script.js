@@ -941,25 +941,34 @@ function payClass(p) {
  * verified, Confirmed -> Ongoing -> Completed are owner steps, then the
  * delivery fee.
  */
+/** Waiting on the customer: a new receipt if the last one was rejected. */
+function receiptWait(b, waiting, corrected = "Waiting for corrected receipt") {
+  return { wait: b.payment === "Rejected" ? corrected : waiting };
+}
+function verifyPaymentAction(b) {
+  const isBalance = b.pendingPayment?.paymentTarget === "balance" || b.proof?.target === "balance";
+  return {
+    label: isBalance ? "Verify balance payment" : "Verify down payment",
+    fn: `reviewPayment('${b.ref}')`,
+    cls: "btn-primary",
+  };
+}
+/** Next step once the service is done: delivery fee, then the balance. */
+function completedBookingAction(b) {
+  if (b.payment === "Paid") return { done: true, label: "All done" };
+  if (b.deliveryFee == null)
+    return {
+      label: "Set delivery fee",
+      fn: `openPricing('${b.ref}')`,
+      cls: "btn-primary",
+    };
+  return receiptWait(b, "Waiting for customer to pay balance", "Waiting for corrected balance receipt");
+}
 function nextAction(b) {
   if (["Rejected", "Cancelled"].includes(b.booking))
     return { done: true, label: "Closed" };
-  if (b.payment === "Verification Pending")
-    return {
-      label:
-        b.pendingPayment?.paymentTarget === "balance" || b.proof?.target === "balance"
-          ? "Verify balance payment"
-          : "Verify down payment",
-      fn: `reviewPayment('${b.ref}')`,
-      cls: "btn-primary",
-    };
-  if (b.booking === "Confirmed" && !depositPaid(b))
-    return {
-      wait:
-        b.payment === "Rejected"
-          ? "Waiting for corrected receipt"
-          : "Waiting for down payment",
-    };
+  if (b.payment === "Verification Pending") return verifyPaymentAction(b);
+  if (b.booking === "Confirmed" && !depositPaid(b)) return receiptWait(b, "Waiting for down payment");
   if (b.booking === "Confirmed")
     return {
       label: "Start service",
@@ -972,30 +981,8 @@ function nextAction(b) {
       fn: `updateBooking('${b.ref}','Completed')`,
       cls: "btn-primary",
     };
-  if (
-    b.booking === "Completed" &&
-    b.payment !== "Paid" &&
-    b.deliveryFee == null
-  )
-    return {
-      label: "Set delivery fee",
-      fn: `openPricing('${b.ref}')`,
-      cls: "btn-primary",
-    };
-  if (b.booking === "Completed" && b.payment !== "Paid")
-    return {
-      wait:
-        b.payment === "Rejected"
-          ? "Waiting for corrected balance receipt"
-          : "Waiting for customer to pay balance",
-    };
-  if (["Pending", "Approved"].includes(b.booking))
-    return {
-      wait:
-        b.payment === "Rejected"
-          ? "Waiting for corrected receipt"
-          : "Waiting for down payment",
-    };
+  if (b.booking === "Completed") return completedBookingAction(b);
+  if (["Pending", "Approved"].includes(b.booking)) return receiptWait(b, "Waiting for down payment");
   return { done: true, label: "All done" };
 }
 function tracker(b, s) {
@@ -1098,7 +1085,8 @@ function crumbs(trail) {
 }
 function pageHead(trail, title, sub = "", actions = "", { wideSub = false } = {}) {
   // wideSub lets a short subtitle use the full width (one line on desktop).
-  const subtitle = sub ? `<p class="page-sub${wideSub ? " max-w-none" : ""}">${sub}</p>` : "";
+  const subClass = wideSub ? "page-sub max-w-none" : "page-sub";
+  const subtitle = sub ? `<p class="${subClass}">${sub}</p>` : "";
   const actionMarkup = actions
     ? `<div class="flex flex-wrap items-center gap-2">${actions}</div>`
     : "";
@@ -1249,6 +1237,31 @@ function calendarHtml(kind = "service", mode = "select") {
   ).join("");
   return blankDays + dayMarkup;
 }
+/**
+ * Look and action of an open (future weekend) day. The admin sees Booked,
+ * Closed and Available and can open or close dates; customers see
+ * Available or Unavailable and can pick available dates.
+ */
+function calendarDayState(kind, value, mode, blocked) {
+  if (mode === "admin") return adminCalendarDayState(kind, value, blocked);
+  if (blocked) return { className: "cal-day is-unavailable", title: "Unavailable", attributes: "" };
+  return {
+    className: "cal-day is-available",
+    title: "Available",
+    attributes: `onclick="pickDate('${kind}','${value}')"`,
+  };
+}
+function adminCalendarDayState(kind, value, blocked) {
+  if (blocked?.status === "Booked") {
+    const reference = blocked.booking ? ` (${blocked.booking.reference})` : "";
+    return { className: "cal-day is-booked", title: "Booked" + reference + ". Cannot be changed", attributes: "" };
+  }
+  return {
+    className: blocked ? "cal-day is-unavailable" : "cal-day is-available",
+    title: blocked ? "Closed. Click to reopen" : "Available. Click to close",
+    attributes: `onclick="toggleBlock('${kind}','${value}')"`,
+  };
+}
 function calendarDayHtml(day, kind, mode, selectedDateForKind) {
   const date = new Date(calYear, calMonth, day);
   const isWeekend = date.getDay() === 0 || date.getDay() === 6;
@@ -1257,25 +1270,11 @@ function calendarDayHtml(day, kind, mode, selectedDateForKind) {
   // Nothing can be picked until the latest dates have loaded.
   const isOpen = isWeekend && value > TODAY_ISO && availabilityState === "loaded";
   const blocked = blockedDates[kind].get(value);
-  const isBlocked = Boolean(blocked);
-  const isBooked = blocked?.status === "Booked";
-  let className = "cal-day";
-  let attributes = "";
-  let title = "Not selectable";
-
-  if (isOpen && mode === "admin" && isBooked) className += " is-booked";
-  else if (isOpen) className += isBlocked ? " is-unavailable" : " is-available";
-  if (mode === "admin" && isOpen && isBooked) {
-    title = `Booked${blocked.booking ? ` (${blocked.booking.reference})` : ""}. Cannot be changed`;
-  } else if (mode === "admin" && isOpen) {
-    title = isBlocked ? "Closed. Click to reopen" : "Available. Click to close";
-    attributes = `onclick="toggleBlock('${kind}','${value}')"`;
-  } else if (mode !== "admin" && isOpen && !isBlocked) {
-    title = "Available";
-    attributes = `onclick="pickDate('${kind}','${value}')"`;
-  } else if (mode !== "admin" && isOpen) {
-    title = "Unavailable";
-  }
+  const state = isOpen
+    ? calendarDayState(kind, value, mode, blocked)
+    : { className: "cal-day", title: "Not selectable", attributes: "" };
+  let { className, attributes } = state;
+  const { title } = state;
   const isSelected = mode !== "admin" && selectedDateForKind === value;
   if (isSelected) className += " is-selected";
   if (attributes)
@@ -1398,7 +1397,7 @@ function lightboxDialog() {
     const step = event.target.closest("[data-lightbox-step]");
     if (step) {
       showLightboxPhoto(lightboxIndex + Number(step.dataset.lightboxStep));
-    } else if (event.target === box || event.target.closest("[data-lightbox-close]") || event.target.hasAttribute("data-lightbox-dismiss")) {
+    } else if (event.target === box || event.target.closest("[data-lightbox-close]") || event.target.dataset?.lightboxDismiss !== undefined) {
       // The close button, or a click on the backdrop around the photo.
       box.close();
     }
@@ -1864,6 +1863,12 @@ async function submitVisit() {
     if (availabilityState !== "loading") availabilityState = "idle";
   }
 }
+function bookedDateLine(entry) {
+  const who = entry.booking
+    ? safe(entry.booking.reference) + " · " + safe(entry.booking.customerName)
+    : "Booked";
+  return `<div class="summary-line"><span>${fmtDate(entry.date)}</span><strong>${who}</strong></div>`;
+}
 function adminCalendar() {
   const kind = calKind;
   const dates = [...blockedDates[kind].values()].sort((a, b) => a.date.localeCompare(b.date));
@@ -1877,9 +1882,7 @@ function adminCalendar() {
     ).join("")
     : '<p class="muted text-sm">No closed dates.</p>';
   const bookedMarkup = bookedDates.length
-    ? bookedDates.map((entry) =>
-      `<div class="summary-line"><span>${fmtDate(entry.date)}</span><strong>${entry.booking ? `${safe(entry.booking.reference)} · ${safe(entry.booking.customerName)}` : "Booked"}</strong></div>`,
-    ).join("")
+    ? bookedDates.map(bookedDateLine).join("")
     : '<p class="muted text-sm">No booked dates.</p>';
   return `<div class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">Calendar controls</h2><p class="muted text-sm">Open or close weekend dates. Customers can select only available dates.</p></div><div role="tablist" class="tabs tabs-box tabs-sm">${tab("service", "Package service calendar")}${tab("visit", "Visitation calendar")}</div></div><div class="cal-wrap p-4 sm:p-5">${calendarBlock(kind, "admin")}<div class="space-y-4"><div class="tile"><h3 class="tile-title">${icon("calendar-days", "size-4 text-primary")}Closed dates</h3>${closedMarkup}</div><div class="tile"><h3 class="tile-title">${icon("calendar-check", "size-4 text-primary")}Booked dates</h3>${bookedMarkup}</div><div class="notice">Click an available weekend date to close it, or a closed date to reopen it. Changes are saved right away and customers see them on the booking calendar. Booked dates cannot be changed; cancel the booking to free its date. Past dates cannot be changed.</div></div></div></div>`;
 }
@@ -3334,7 +3337,8 @@ function customerFilterButton([value, label]) {
 }
 function customerCountText() {
   const s = adminCustomerSummary;
-  return `${s ? `${s.totalCustomers} registered customers · ` : ""}repeat customer = at least two completed purchases.`;
+  const count = s ? s.totalCustomers + " registered customers · " : "";
+  return count + "repeat customer = at least two completed purchases.";
 }
 function setCPage(n) {
   cPage = Math.max(1, n);
@@ -3383,6 +3387,9 @@ function customerVisitHistoryRow(v) {
   const visitors = `${v.visitorCount} visitor${v.visitorCount === 1 ? "" : "s"}`;
   return `<div class="summary-line"><span>${safe(v.reference)} · ${safe(date)} · ${visitors}</span><strong><span class="badge badge-soft badge-sm ${visitStatusClass(v.status)}">${safe(v.status)}</span></strong></div>`;
 }
+function customerStatTile([label, value]) {
+  return `<div class="rounded-box border border-base-300 p-3"><p class="text-xs text-base-content/65">${label}</p><p class="mt-1 text-lg font-semibold">${value}</p></div>`;
+}
 /** Shows a customer's details and booking history from the server. */
 async function viewCustomer(id) {
   const close = '<button class="btn" onclick="closeModal()">Close</button>';
@@ -3399,12 +3406,13 @@ async function viewCustomer(id) {
     const lastBooking = s.lastBookingAt ? joinedDate(s.lastBookingAt) : "No bookings yet";
     const servicesMarkup = services.length ? services.map(customerServiceHistoryRow).join("") : '<p class="muted text-sm">No service bookings yet.</p>';
     const visitsMarkup = visits.length ? visits.map(customerVisitHistoryRow).join("") : '<p class="muted text-sm">No farm visits yet.</p>';
-    const body = `<div class="grid gap-3 sm:grid-cols-4">${[
+    const tiles = [
       ["Service bookings", s.serviceBookings],
       ["Completed services", s.completedBookings],
       ["Farm visits", s.visits],
       ["Total paid", money(s.totalPaid)],
-    ].map(([label, value]) => `<div class="rounded-box border border-base-300 p-3"><p class="text-xs text-base-content/65">${label}</p><p class="mt-1 text-lg font-semibold">${value}</p></div>`).join("")}</div><h4 class="modal-section">Contact</h4><div class="summary-line"><span>Contact number</span><strong>${safe(c.phoneNumber || "—")}</strong></div><div class="summary-line"><span>Email</span><strong>${safe(c.email || "—")}</strong></div><div class="summary-line"><span>Registered</span><strong>${safe(joinedDate(c.createdAt))}</strong></div><div class="summary-line"><span>Last booking</span><strong>${safe(lastBooking)}</strong></div><div class="summary-line"><span>Account</span><strong>${status}</strong></div><h4 class="modal-section">Service bookings (${s.serviceBookings})</h4>${servicesMarkup}<h4 class="modal-section">Farm visits (${s.visits})</h4>${visitsMarkup}`;
+    ].map(customerStatTile).join("");
+    const body = `<div class="grid gap-3 sm:grid-cols-4">${tiles}</div><h4 class="modal-section">Contact</h4><div class="summary-line"><span>Contact number</span><strong>${safe(c.phoneNumber || "—")}</strong></div><div class="summary-line"><span>Email</span><strong>${safe(c.email || "—")}</strong></div><div class="summary-line"><span>Registered</span><strong>${safe(joinedDate(c.createdAt))}</strong></div><div class="summary-line"><span>Last booking</span><strong>${safe(lastBooking)}</strong></div><div class="summary-line"><span>Account</span><strong>${status}</strong></div><h4 class="modal-section">Service bookings (${s.serviceBookings})</h4>${servicesMarkup}<h4 class="modal-section">Farm visits (${s.visits})</h4>${visitsMarkup}`;
     openModal(safe(c.name), c.isRepeat ? "Repeat customer" : "Customer", body, close, true);
   } catch (error) {
     openModal("Customer details", "", `<p role="alert">${safe(error instanceof Error ? error.message : "Unable to load this customer.")}</p>`, close);
@@ -3526,7 +3534,16 @@ function adminCatalog() {
     statCard("Inactive", adminPackages.length - act.length, "eye-off", { tone: "info" }),
     statCard("Average active price", money(r2(avg)), "tag", { money: true }),
   ].join("");
-  return `<div class="grid gap-4 sm:grid-cols-3">${stats}</div>${customPondPricingPanel()}<section class="admin-card mt-6"><div class="admin-card-head"><div><h2 class="admin-card-title">Packages (${adminPackages.length})</h2><p class="muted text-xs">Add, edit, activate, deactivate, duplicate and reorder pond packages. Active packages appear on the Shop page and in the booking selector.</p></div><button class="btn btn-primary btn-sm" onclick="openPackageForm()">${icon("plus")}Add package</button></div><div class="admin-toolbar">${searchField("Search packages…", pkgSearch, "pkgSearch=this.value;refreshCatalogGrid()", "Search packages")}<div class="flex flex-wrap items-center gap-2"><div role="tablist" class="tabs tabs-box tabs-sm" aria-label="Filter packages">${filters}</div><select class="select select-sm w-auto" aria-label="Filter packages by category" onchange="pkgCategoryFilter=this.value;refreshCatalogGrid()">${[["all", "All categories"], ...PACKAGE_CATEGORY_INFO.map(([category]) => [category, category])].map(([value, label]) => `<option value="${safe(value)}" ${pkgCategoryFilter === value ? "selected" : ""}>${safe(label)}</option>`).join("")}</select></div></div><div id="pkgHost" class="pkg-grid p-4 sm:p-5">${catalogGridMarkup()}</div></section>`;
+  return `<div class="grid gap-4 sm:grid-cols-3">${stats}</div>${customPondPricingPanel()}<section class="admin-card mt-6"><div class="admin-card-head"><div><h2 class="admin-card-title">Packages (${adminPackages.length})</h2><p class="muted text-xs">Add, edit, activate, deactivate, duplicate and reorder pond packages. Active packages appear on the Shop page and in the booking selector.</p></div><button class="btn btn-primary btn-sm" onclick="openPackageForm()">${icon("plus")}Add package</button></div><div class="admin-toolbar">${searchField("Search packages…", pkgSearch, "pkgSearch=this.value;refreshCatalogGrid()", "Search packages")}<div class="flex flex-wrap items-center gap-2"><div role="tablist" class="tabs tabs-box tabs-sm" aria-label="Filter packages">${filters}</div><select class="select select-sm w-auto" aria-label="Filter packages by category" onchange="pkgCategoryFilter=this.value;refreshCatalogGrid()">${packageCategoryOptions()}</select></div></div><div id="pkgHost" class="pkg-grid p-4 sm:p-5">${catalogGridMarkup()}</div></section>`;
+}
+function packageCategoryOptions() {
+  const options = [["all", "All categories"], ...PACKAGE_CATEGORY_INFO.map(([category]) => [category, category])];
+  return options
+    .map(([value, label]) => {
+      const selected = pkgCategoryFilter === value ? "selected" : "";
+      return `<option value="${safe(value)}" ${selected}>${safe(label)}</option>`;
+    })
+    .join("");
 }
 function refreshCatalogGrid() {
   const host = document.getElementById("pkgHost");
@@ -3791,17 +3808,21 @@ async function faqApiRequest(path, options = {}) {
   return result;
 }
 
+/** The FAQ list address with the current search and status filter. */
+function faqListUrl() {
+  const params = new URLSearchParams();
+  if (faqSearch.trim()) params.set("search", faqSearch.trim());
+  if (faqStatus !== "all") params.set("status", faqStatus);
+  const query = params.toString();
+  return query ? "/api/admin/faqs?" + query : "/api/admin/faqs";
+}
 async function loadFaqs(force = false) {
   if (!force && (faqLoading || faqsLoaded)) return;
   faqLoading = true;
   faqLoadError = "";
   const requestId = ++faqRequest;
-  const params = new URLSearchParams();
-  if (faqSearch.trim()) params.set("search", faqSearch.trim());
-  if (faqStatus !== "all") params.set("status", faqStatus);
-  const query = params.toString();
   try {
-    const result = await faqApiRequest(`/api/admin/faqs${query ? `?${query}` : ""}`);
+    const result = await faqApiRequest(faqListUrl());
     if (requestId !== faqRequest) return;
     if (!Array.isArray(result.faqs)) {
       throw new TypeError("The FAQ service returned invalid FAQ data.");
@@ -3852,6 +3873,10 @@ function setFaqStatus(status) {
   faqStatus = status;
   reloadFaqs();
 }
+function faqStatusTab([value]) {
+  const active = faqStatus === value;
+  return `<button role="tab" class="tab ${active ? "tab-active" : ""}" aria-selected="${active}" data-faq-status="${value}" onclick="setFaqStatus('${value}')">${faqStatusLabel(value)}</button>`;
+}
 function faqStatusLabel(status) {
   const label = FAQ_STATUS_FILTERS.find(([value]) => value === status)?.[1] ?? status;
   const count = faqCounts ? { all: faqCounts.total, active: faqCounts.active, inactive: faqCounts.inactive }[status] : null;
@@ -3893,7 +3918,7 @@ function faqContentMarkup() {
 function adminFaqs() {
   if (!faqsLoaded && !faqLoading && !faqLoadError) void loadFaqs();
   const faqContent = faqContentMarkup();
-  return `<section class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">${icon("message-circle", "size-4 text-primary")}Test the assistant</h2><p class="muted text-xs">Type a customer question to see which active FAQ answer the assistant returns.</p></div></div><div class="p-5"><div class="join w-full"><label class="input join-item w-full">${icon("search", "size-4 text-base-content/40")}<input id="faqTestInput" class="grow" placeholder="Type a customer question…" aria-label="Customer question to test" onkeydown="if(event.key==='Enter')testFaq()"></label><button class="btn btn-primary join-item" onclick="testFaq()">Test</button></div><div id="faqTest" class="notice mt-3 whitespace-pre-line" aria-live="polite">The answer will appear here.</div></div></section><section class="admin-card mt-6"><div class="admin-card-head"><div><h2 class="admin-card-title">Assistant FAQs</h2><p class="muted text-xs" id="faqSummary">${faqSummaryText()}</p></div><div class="mini-actions"><button class="btn btn-sm" onclick="reloadFaqs()">${icon("refresh-cw")}Refresh</button><button class="btn btn-primary btn-sm" onclick="openFaqForm()">${icon("plus")}Add FAQ</button></div></div><div class="admin-toolbar">${searchField("Search questions, answers or keywords…", faqSearch, "searchFaqs(this.value)", "Search FAQs")}<div role="tablist" class="tabs tabs-box tabs-sm" aria-label="Filter FAQs by status">${FAQ_STATUS_FILTERS.map(([value]) => `<button role="tab" class="tab ${faqStatus === value ? "tab-active" : ""}" aria-selected="${faqStatus === value}" data-faq-status="${value}" onclick="setFaqStatus('${value}')">${faqStatusLabel(value)}</button>`).join("")}</div></div><div id="faqHost">${faqContent}</div></section>`;
+  return `<section class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">${icon("message-circle", "size-4 text-primary")}Test the assistant</h2><p class="muted text-xs">Type a customer question to see which active FAQ answer the assistant returns.</p></div></div><div class="p-5"><div class="join w-full"><label class="input join-item w-full">${icon("search", "size-4 text-base-content/40")}<input id="faqTestInput" class="grow" placeholder="Type a customer question…" aria-label="Customer question to test" onkeydown="if(event.key==='Enter')testFaq()"></label><button class="btn btn-primary join-item" onclick="testFaq()">Test</button></div><div id="faqTest" class="notice mt-3 whitespace-pre-line" aria-live="polite">The answer will appear here.</div></div></section><section class="admin-card mt-6"><div class="admin-card-head"><div><h2 class="admin-card-title">Assistant FAQs</h2><p class="muted text-xs" id="faqSummary">${faqSummaryText()}</p></div><div class="mini-actions"><button class="btn btn-sm" onclick="reloadFaqs()">${icon("refresh-cw")}Refresh</button><button class="btn btn-primary btn-sm" onclick="openFaqForm()">${icon("plus")}Add FAQ</button></div></div><div class="admin-toolbar">${searchField("Search questions, answers or keywords…", faqSearch, "searchFaqs(this.value)", "Search FAQs")}<div role="tablist" class="tabs tabs-box tabs-sm" aria-label="Filter FAQs by status">${FAQ_STATUS_FILTERS.map(faqStatusTab).join("")}</div></div><div id="faqHost">${faqContent}</div></section>`;
 }
 
 async function testFaq() {
@@ -3913,14 +3938,7 @@ async function testFaq() {
     });
     if (!result.matched) {
       resultElement.innerHTML = '<p class="text-xs font-semibold text-base-content/65">No active FAQ matched, so the assistant gives its standard reply:</p><p class="mt-1"></p>';
-      const reply = resultElement.lastElementChild;
-      const anchor = chatHighlightLink(result.answer, result.highlight);
-      if (anchor) {
-        const at = result.answer.indexOf(result.highlight.text);
-        reply.append(result.answer.slice(0, at), anchor, result.answer.slice(at + result.highlight.text.length));
-      } else {
-        reply.textContent = result.answer;
-      }
+      appendHighlightedText(resultElement.lastElementChild, result.answer, result.highlight);
       return;
     }
     let question = faqs.find((faq) => faq._id === result.faqId)?.question;
@@ -4258,6 +4276,17 @@ function chatHighlightLink(message, highlight) {
     return null;
   }
 }
+/** Puts the message in `element`, with the highlight as a link when valid. */
+function appendHighlightedText(element, message, highlight) {
+  const anchor = chatHighlightLink(message, highlight);
+  if (!anchor) {
+    element.textContent = message;
+    return;
+  }
+  const text = anchor.textContent;
+  const at = message.indexOf(text);
+  element.append(message.slice(0, at), anchor, message.slice(at + text.length));
+}
 function appendChatBubble(container, message, isUser = false, link = null, highlight = null) {
   const row = document.createElement("div");
   row.className = isUser ? "chat chat-end" : "chat chat-start";
@@ -4265,13 +4294,8 @@ function appendChatBubble(container, message, isUser = false, link = null, highl
   bubble.className = isUser
     ? "chat-bubble chat-bubble-primary text-sm whitespace-pre-line"
     : "chat-bubble bg-base-100 text-base-content text-sm whitespace-pre-line";
-  const anchor = isUser ? null : chatHighlightLink(message, highlight);
-  if (anchor) {
-    const at = message.indexOf(highlight.text);
-    bubble.append(message.slice(0, at), anchor, message.slice(at + highlight.text.length));
-  } else {
-    bubble.textContent = message;
-  }
+  if (isUser) bubble.textContent = message;
+  else appendHighlightedText(bubble, message, highlight);
   row.append(bubble);
   if (!isUser && link) {
     const safeLink =
