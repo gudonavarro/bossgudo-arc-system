@@ -94,19 +94,6 @@ async function nextSortOrder(ServicePackage) {
   return last ? last.sortOrder + 1 : 0;
 }
 
-/**
- * Names a duplicate "X (Copy)", "X (Copy 2)", ... so it is easy to spot in
- * the list. Names may repeat, so this is a convenience, not a rule.
- */
-async function copyName(ServicePackage, name) {
-  const withSuffix = (suffix) => `${name.slice(0, 70 - suffix.length)}${suffix}`;
-  for (let n = 1; n < 100; n += 1) {
-    const candidate = withSuffix(n === 1 ? " (Copy)" : ` (Copy ${n})`);
-    if (!(await ServicePackage.exists({ name: candidate }))) return candidate;
-  }
-  return withSuffix(" (Copy)");
-}
-
 function createAdminServicePackageRouter() {
   const router = express.Router();
   const authenticateAdmin = createAuthenticationMiddleware({ requiredRole: "admin" });
@@ -216,34 +203,26 @@ function createAdminServicePackageRouter() {
     }
   });
 
-  router.post("/:code/duplicate", async (request, response) => {
-    const { ServicePackage } = request.packageModels;
-    const adminId = request.authUser.id;
+  /**
+   * Deletes a package. Bookings keep their own copy of the package details,
+   * so past bookings are not affected. The photo file is removed only when no
+   * other package uses it.
+   */
+  router.delete("/:code", async (request, response) => {
+    const { connection, ServicePackage } = request.packageModels;
     try {
-      const source = await findPackageOrThrow(ServicePackage, codeFrom(request));
-      const name = await copyName(ServicePackage, source.name);
-      // The copy shares the photo reference; files are only deleted once no
-      // package references them.
-      const copy = new ServicePackage({
-        code: await generatePackageCode(ServicePackage, name),
-        name,
-        description: source.description,
-        category: source.category,
-        price: source.price,
-        layers: source.layers,
-        dimensions: source.dimensions,
-        inclusions: [...source.inclusions],
-        featured: false,
-        sortOrder: await nextSortOrder(ServicePackage),
-        status: "Inactive",
-        image: source.image ? source.image.toObject() : null,
-        createdBy: adminId,
-        updatedBy: adminId,
-      });
-      await copy.save();
-      return sendPackage(response, 201, copy);
+      const pkg = await findPackageOrThrow(ServicePackage, codeFrom(request));
+      const fileId = pkg.image?.fileId ?? null;
+      await ServicePackage.deleteOne({ _id: pkg._id });
+      if (fileId) {
+        await deletePackageImageIfUnreferenced(connection, ServicePackage, fileId).catch((error) => {
+          // The package is gone; a leftover photo file is harmless.
+          console.error("Package photo cleanup failed:", getErrorName(error));
+        });
+      }
+      return response.status(200).json({ deleted: pkg.code });
     } catch (error) {
-      return handlePackageError(response, error, "Package duplication");
+      return handlePackageError(response, error, "Package deletion");
     }
   });
 

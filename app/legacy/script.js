@@ -3515,7 +3515,7 @@ function pkgCardAdmin(x) {
   const code = safe(x.id);
   const featured = x.featured ? `<span class="pkg-badge badge badge-accent badge-sm gap-1">${icon("star", "size-3")}Featured</span>` : "";
   const status = inactive ? '<span class="badge badge-neutral badge-sm absolute top-3 right-3">Inactive</span>' : '<span class="badge badge-success badge-sm absolute top-3 right-3">Active</span>';
-  return `<article class="pkg-card ${inactive ? "is-hidden" : ""}"><div class="pkg-media h-40">${pkgImg(x)}${featured}${status}</div><div class="pkg-body p-4"><div class="flex items-start justify-between gap-2"><h3>${safe(x.name)}</h3><span class="badge badge-ghost badge-sm font-mono">${code}</span></div><p class="text-xs font-medium text-primary">${safe(x.category)}</p><p class="pkg-desc line-clamp-2">${safe(x.description)}</p>${pkgChips(safe(x.layers), safe(x.dimensions))}${inclusionList(x)}<div class="pkg-foot"><div class="price-big text-lg"><small>Package price</small>${money(x.price)}</div><div class="join"><button class="join-item btn btn-sm btn-square" onclick="movePackage('${code}','up')" aria-label="Move earlier" title="Move earlier">${icon("arrow-left")}</button><button class="join-item btn btn-sm btn-square" onclick="movePackage('${code}','down')" aria-label="Move later" title="Move later">${icon("arrow-right")}</button></div></div><div class="pkg-actions"><button class="btn btn-primary btn-sm" onclick="openPackageForm('${code}')">${icon("pencil")}Edit</button><button class="btn btn-sm" onclick="viewPackage('${code}')">Details</button><button class="btn btn-sm" onclick="togglePackage('${code}')">${inactive ? "Activate" : "Deactivate"}</button><button class="btn btn-sm" onclick="duplicatePackage('${code}')">${icon("copy")}Duplicate</button></div></div></article>`;
+  return `<article class="pkg-card ${inactive ? "is-hidden" : ""}"><div class="pkg-media h-40">${pkgImg(x)}${featured}${status}</div><div class="pkg-body p-4"><div class="flex items-start justify-between gap-2"><h3>${safe(x.name)}</h3><span class="badge badge-ghost badge-sm font-mono">${code}</span></div><p class="text-xs font-medium text-primary">${safe(x.category)}</p><p class="pkg-desc line-clamp-2">${safe(x.description)}</p>${pkgChips(safe(x.layers), safe(x.dimensions))}${inclusionList(x)}<div class="pkg-foot"><div class="price-big text-lg"><small>Package price</small>${money(x.price)}</div><div class="join"><button class="join-item btn btn-sm btn-square" onclick="movePackage('${code}','up')" aria-label="Move earlier" title="Move earlier">${icon("arrow-left")}</button><button class="join-item btn btn-sm btn-square" onclick="movePackage('${code}','down')" aria-label="Move later" title="Move later">${icon("arrow-right")}</button></div></div><div class="pkg-actions"><button class="btn btn-primary btn-sm" onclick="openPackageForm('${code}')">${icon("pencil")}Edit</button><button class="btn btn-sm" onclick="viewPackage('${code}')">Details</button><button class="btn btn-sm" onclick="togglePackage('${code}')">${inactive ? "Activate" : "Deactivate"}</button><button class="btn btn-ghost btn-sm text-error" onclick="deletePackage('${code}')">${icon("trash")}Delete</button></div></div></article>`;
 }
 function catalogGridMarkup() {
   if (!adminPackages.length) return `<div class="empty col-span-full">${icon("package", "size-8 mx-auto mb-2 text-base-content/40")}No packages yet. Add your first package.</div>`;
@@ -3545,7 +3545,7 @@ function adminCatalog() {
     statCard("Inactive", adminPackages.length - act.length, "eye-off", { tone: "info" }),
     statCard("Average active price", money(r2(avg)), "tag", { money: true }),
   ].join("");
-  return `<div class="grid gap-4 sm:grid-cols-3">${stats}</div>${customPondPricingPanel()}<section class="admin-card mt-6"><div class="admin-card-head"><div><h2 class="admin-card-title">Packages (${adminPackages.length})</h2><p class="muted text-xs">Add, edit, activate, deactivate, duplicate and reorder pond packages. Active packages appear on the Shop page and in the booking selector.</p></div><button class="btn btn-primary btn-sm" onclick="openPackageForm()">${icon("plus")}Add package</button></div><div class="admin-toolbar">${searchField("Search packages…", pkgSearch, "pkgSearch=this.value;refreshCatalogGrid()", "Search packages")}<div class="flex flex-wrap items-center gap-2"><div role="tablist" class="tabs tabs-box tabs-sm" aria-label="Filter packages">${filters}</div><select class="select select-sm w-auto" aria-label="Filter packages by category" onchange="pkgCategoryFilter=this.value;refreshCatalogGrid()">${packageCategoryOptions()}</select></div></div><div id="pkgHost" class="pkg-grid p-4 sm:p-5">${catalogGridMarkup()}</div></section>`;
+  return `<div class="grid gap-4 sm:grid-cols-3">${stats}</div>${customPondPricingPanel()}<section class="admin-card mt-6"><div class="admin-card-head"><div><h2 class="admin-card-title">Packages (${adminPackages.length})</h2><p class="muted text-xs">Add, edit, activate, deactivate, delete and reorder pond packages. Active packages appear on the Shop page and in the booking selector.</p></div><button class="btn btn-primary btn-sm" onclick="openPackageForm()">${icon("plus")}Add package</button></div><div class="admin-toolbar">${searchField("Search packages…", pkgSearch, "pkgSearch=this.value;refreshCatalogGrid()", "Search packages")}<div class="flex flex-wrap items-center gap-2"><div role="tablist" class="tabs tabs-box tabs-sm" aria-label="Filter packages">${filters}</div><select class="select select-sm w-auto" aria-label="Filter packages by category" onchange="pkgCategoryFilter=this.value;refreshCatalogGrid()">${packageCategoryOptions()}</select></div></div><div id="pkgHost" class="pkg-grid p-4 sm:p-5">${catalogGridMarkup()}</div></section>`;
 }
 function packageCategoryOptions() {
   const options = [["all", "All categories"], ...PACKAGE_CATEGORY_INFO.map(([category]) => [category, category])];
@@ -3770,11 +3770,18 @@ async function togglePackage(code) {
     next === "Active" ? "Package is now available to customers." : "Package is now inactive.",
   );
 }
-async function duplicatePackage(code) {
-  if (!adminPackageByCode(code)) return;
+/** Deletes a package after confirmation. Past bookings keep their details. */
+async function deletePackage(code) {
+  const x = adminPackageByCode(code);
+  if (!x || adminActionPending) return;
+  const confirmed = await confirmDialog(
+    `"${x.name}" will be removed from the catalog and customers will no longer see it. This cannot be undone. Past bookings keep their package details. To hide it for now instead, use Deactivate.`,
+    { title: "Delete this package?", confirmLabel: "Delete package", danger: true },
+  );
+  if (!confirmed || adminActionPending) return;
   await runPackageAction(
-    () => bookingApiRequest(`${adminPackagePath(code)}/duplicate`, { method: "POST" }),
-    "Duplicated as inactive. Edit it, then activate it.",
+    () => bookingApiRequest(adminPackagePath(code), { method: "DELETE" }),
+    "Package deleted.",
   );
 }
 async function movePackage(code, direction) {

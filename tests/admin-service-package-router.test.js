@@ -54,6 +54,11 @@ function createInMemoryPackageModel() {
       // Only nextSortOrder queries with an empty filter, sorted by sortOrder desc.
       return found.sort((a, b) => b.sortOrder - a.sortOrder)[0] ?? null;
     });
+  ServicePackage.deleteOne = async ({ _id }) => {
+    const index = store.findIndex((doc) => String(doc._id) === String(_id));
+    if (index >= 0) store.splice(index, 1);
+    return { deletedCount: index >= 0 ? 1 : 0 };
+  };
   ServicePackage.prototype.save = async function save() {
     await this.validate();
     if (store.some((doc) => doc !== this && doc.code === this.code)) {
@@ -169,12 +174,18 @@ test("same-name packages are edited and managed independently by code", async ()
     ],
   );
 
-  const copy = await agent("post", "/pond-starter-2/duplicate").expect(201);
-  assert.equal(copy.body.package.name, "Pond Starter (Copy)");
-  assert.equal(copy.body.package.price, 9800);
-  const secondCopy = await agent("post", "/pond-starter/duplicate").expect(201);
-  assert.equal(secondCopy.body.package.name, "Pond Starter (Copy 2)");
-  assert.notEqual(secondCopy.body.package.code, copy.body.package.code);
+  const deleted = await agent("delete", "/pond-starter").expect(200);
+  assert.deepEqual(deleted.body, { deleted: "pond-starter" });
+  assert.deepEqual(store.map((doc) => doc.code), ["pond-starter-2", "pond-deluxe"]);
+  await agent("delete", "/pond-starter").expect(404);
+  await agent("get", "/pond-starter").expect(404);
+});
+
+test("packages can no longer be duplicated", async () => {
+  const { agent, store } = createApp();
+  await agent("post", "/").send(pondStarter()).expect(201);
+  await agent("post", "/pond-starter/duplicate").expect(404);
+  assert.equal(store.length, 1);
 });
 
 test("other package rules are still enforced", async () => {
