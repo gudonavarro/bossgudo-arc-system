@@ -1096,8 +1096,9 @@ function crumbs(trail) {
   const items = trail.map((item) => `<li>${safe(item)}</li>`).join("");
   return `<nav class="breadcrumbs py-0 text-sm text-base-content/65" aria-label="Breadcrumb"><ul>${items}</ul></nav>`;
 }
-function pageHead(trail, title, sub = "", actions = "") {
-  const subtitle = sub ? `<p class="page-sub">${sub}</p>` : "";
+function pageHead(trail, title, sub = "", actions = "", { wideSub = false } = {}) {
+  // wideSub lets a short subtitle use the full width (one line on desktop).
+  const subtitle = sub ? `<p class="page-sub${wideSub ? " max-w-none" : ""}">${sub}</p>` : "";
   const actionMarkup = actions
     ? `<div class="flex flex-wrap items-center gap-2">${actions}</div>`
     : "";
@@ -1907,7 +1908,7 @@ function shop() {
   const pricingMarkup = pricing
     .map(([name, title, text]) => `<div class="flex gap-3"><span class="icon-chip shrink-0">${icon(name, "size-5")}</span><div><h3 class="font-semibold">${title}</h3><p class="muted mt-1 text-sm leading-relaxed">${text}</p></div></div>`)
     .join("");
-  return `${pageHead(["Home", "Shop"], "Shop", "Browse the owner’s predefined pond packages, each with one included freebie. Choose one option per booking, or design your own pond.")}${status}${empty}<div>${cards}</div><section class="panel mt-8" aria-labelledby="pricingTitle"><h2 id="pricingTitle" class="section-title text-2xl">How pricing works</h2><div class="mt-5 grid gap-6 md:grid-cols-3">${pricingMarkup}</div></section>`;
+  return `${pageHead(["Home", "Shop"], "Shop", "Browse the owner’s predefined pond packages, each with one included freebie. Choose one option per booking, or design your own pond.", "", { wideSub: true })}${status}${empty}<div>${cards}</div><section class="panel mt-8" aria-labelledby="pricingTitle"><h2 id="pricingTitle" class="section-title text-2xl">How pricing works</h2><div class="mt-5 grid gap-6 md:grid-cols-3">${pricingMarkup}</div></section>`;
 }
 
 function pkgCardSelect(x, custom) {
