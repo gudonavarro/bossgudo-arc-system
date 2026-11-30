@@ -396,7 +396,10 @@ function toCatalogPackage(server) {
     inclusions: server.inclusions || [],
     freebie: (server.inclusions || []).map(cleanInclusion).join(" · "),
     featured: Boolean(server.featured),
-    category: server.category || PACKAGE_CATEGORY_INFO[0][0],
+    // Unknown or older categories ("Pond Package") show as the first category.
+    category: PACKAGE_CATEGORY_INFO.some(([name]) => name === server.category)
+      ? server.category
+      : PACKAGE_CATEGORY_INFO[0][0],
     image: server.imageUrl || null,
     active: true,
   };

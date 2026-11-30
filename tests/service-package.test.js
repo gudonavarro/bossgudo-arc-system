@@ -109,7 +109,7 @@ const storedPackage = {
   code: "pk1",
   name: "Pond Starter Package",
   description: "Starter",
-  category: "Pond Package",
+  category: "PVC Setup",
   price: decimal("6500.00"),
   layers: "1 layer",
   dimensions: "2 m × 2 m",
@@ -135,7 +135,7 @@ test("public serialization exposes catalog fields only", () => {
     code: "pk1",
     name: "Pond Starter Package",
     description: "Starter",
-    category: "Pond Package",
+    category: "PVC Setup",
     price: 6500,
     layers: "1 layer",
     dimensions: "2 m × 2 m",
@@ -231,4 +231,12 @@ test("older Pond Package records move to PVC Setup on startup", async () => {
   assert.equal(await migrateLegacyPackageCategories(ServicePackage), 3);
   assert.deepEqual(call.filter, { category: { $nin: ["PVC Setup", "Slotted Angle Bar Setup"] } });
   assert.deepEqual(call.update, { $set: { category: "PVC Setup" } });
+});
+
+test("an older Pond Package record is shown and booked as a PVC setup", () => {
+  const legacy = { code: "old", name: "Old", description: "d", category: "Pond Package", price: mongoose.Types.Decimal128.fromString("100.00"), layers: "1", dimensions: "1x1", inclusions: [] };
+  assert.equal(serializePublicPackage(legacy).category, "PVC Setup");
+  assert.equal(serializeAdminPackage(legacy).category, "PVC Setup");
+  assert.equal(packageSnapshot(legacy).category, "PVC Setup");
+  assert.equal(serializePublicPackage({ ...legacy, category: "Slotted Angle Bar Setup" }).category, "Slotted Angle Bar Setup");
 });

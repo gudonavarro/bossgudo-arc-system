@@ -1,6 +1,7 @@
 import type { Model, Types } from "mongoose";
 import { decimalToNumber, fromCents, parseAmountInput } from "./money";
 import {
+  DEFAULT_PACKAGE_CATEGORY,
   PACKAGE_CATEGORIES,
   PACKAGE_LIMITS,
   PACKAGE_STATUSES,
@@ -206,6 +207,16 @@ function toPlain(document: PackageSource): StoredPackage {
     : (document as StoredPackage);
 }
 
+/**
+ * The package's category, or the default (PVC Setup) for an older
+ * "Pond Package" record that the startup migration has not updated yet.
+ */
+function packageCategory(value: unknown): PackageCategory {
+  return (PACKAGE_CATEGORIES as readonly unknown[]).includes(value)
+    ? (value as PackageCategory)
+    : DEFAULT_PACKAGE_CATEGORY;
+}
+
 /** Package fields safe for anyone choosing a package (no ids or audit data). */
 function serializePublicPackage(document: PackageSource) {
   const pkg = toPlain(document);
@@ -213,7 +224,7 @@ function serializePublicPackage(document: PackageSource) {
     code: pkg.code,
     name: pkg.name,
     description: pkg.description,
-    category: pkg.category,
+    category: packageCategory(pkg.category),
     price: decimalToNumber(pkg.price),
     layers: pkg.layers,
     dimensions: pkg.dimensions,
@@ -248,7 +259,7 @@ function packageSnapshot(
     code: pkg.code,
     name: pkg.name,
     description: pkg.description,
-    category: pkg.category,
+    category: packageCategory(pkg.category),
     layers: pkg.layers,
     dimensions: pkg.dimensions,
     inclusions: [...(pkg.inclusions ?? [])],
@@ -258,6 +269,7 @@ function packageSnapshot(
 
 export {
   generatePackageCode,
+  packageCategory,
   packageImageUrl,
   packageSnapshot,
   serializeAdminPackage,
