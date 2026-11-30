@@ -212,3 +212,22 @@ test("a code collision from a simultaneous save is reported as a retryable confl
     error: "Another package was saved at the same time. Please try again.",
   });
 });
+
+test("packages are created as PVC setups unless another category is chosen", async () => {
+  const { agent, store } = createApp();
+  const pvc = await agent("post", "/").send(pondStarter()).expect(201);
+  assert.equal(pvc.body.package.category, "PVC Setup");
+
+  const angle = await agent("post", "/")
+    .send(pondStarter({ name: "Angle Bar Starter", category: "Slotted Angle Bar Setup" }))
+    .expect(201);
+  assert.equal(angle.body.package.category, "Slotted Angle Bar Setup");
+
+  await agent("post", "/").send(pondStarter({ name: "Other", category: "Steel" })).expect(400);
+
+  const moved = await agent("patch", `/${pvc.body.package.code}`)
+    .send({ category: "Slotted Angle Bar Setup" })
+    .expect(200);
+  assert.equal(moved.body.package.category, "Slotted Angle Bar Setup");
+  assert.equal(store.length, 2);
+});

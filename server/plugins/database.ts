@@ -5,6 +5,7 @@ import { getPaymentModel } from "../models/payment";
 import { getServiceBookingModel } from "../models/service-booking";
 import {
   getServicePackageModel,
+  migrateLegacyPackageCategories,
   removeLegacyPackageNameUniqueness,
 } from "../models/service-package";
 import { getVisitationBookingModel } from "../models/visitation-booking";
@@ -43,7 +44,10 @@ export default defineNitroPlugin(async (nitroApp) => {
     getPaymentModel(connection);
     getVisitationBookingModel(connection);
     await ensureAvailableDateIndexes(getAvailableDateModel(connection));
-    await removeLegacyPackageNameUniqueness(getServicePackageModel(connection));
+    const ServicePackage = getServicePackageModel(connection);
+    await removeLegacyPackageNameUniqueness(ServicePackage);
+    // Older packages were saved as "Pond Package"; they are PVC setups.
+    await migrateLegacyPackageCategories(ServicePackage);
   } catch (error) {
     const errorName = error instanceof Error ? error.name : "UnknownError";
     console.error("MongoDB connection failed:", errorName);

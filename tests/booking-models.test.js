@@ -224,7 +224,7 @@ test("service packages trim the name and apply defaults", async () => {
   assert.equal(pkg.name, "Pond   Starter");
   assert.equal(pkg.toObject().nameKey, undefined);
   assert.equal(pkg.status, "Active");
-  assert.equal(pkg.category, "Pond Package");
+  assert.equal(pkg.category, "PVC Setup");
   assert.equal(pkg.featured, false);
   assert.equal(pkg.image, null);
   assert.equal(normalizePackageName("  Custom   POND design "), "custom pond design");

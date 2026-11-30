@@ -1,6 +1,10 @@
 import express from "express";
 import { createRequire } from "node:module";
-import { PACKAGE_CODE_PATTERN, PACKAGE_STATUSES } from "../models/service-package";
+import {
+  DEFAULT_PACKAGE_CATEGORY,
+  PACKAGE_CODE_PATTERN,
+  PACKAGE_STATUSES,
+} from "../models/service-package";
 import {
   HttpError,
   escapeRegExp,
@@ -165,7 +169,7 @@ function createAdminServicePackageRouter() {
       const pkg = new ServicePackage({
         ...validation.value,
         code: await generatePackageCode(ServicePackage, validation.value.name),
-        category: "Pond Package",
+        category: validation.value.category ?? DEFAULT_PACKAGE_CATEGORY,
         sortOrder: await nextSortOrder(ServicePackage),
         image: null,
         createdBy: adminId,

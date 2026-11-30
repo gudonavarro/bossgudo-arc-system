@@ -2,7 +2,9 @@ import { Schema, type Connection, type Model, type Types } from "mongoose";
 import { toCents, type MoneyValue } from "../utils/money";
 
 const PACKAGE_STATUSES = Object.freeze(["Active", "Inactive"] as const);
-const PACKAGE_CATEGORIES = Object.freeze(["Pond Package"] as const);
+/** Setup types, shown as sections in the Shop. The first is the default. */
+const PACKAGE_CATEGORIES = Object.freeze(["PVC Setup", "Slotted Angle Bar Setup"] as const);
+const DEFAULT_PACKAGE_CATEGORY = PACKAGE_CATEGORIES[0];
 const RESERVED_PACKAGE_NAMES: readonly string[] = Object.freeze(["custom pond design"]);
 const PACKAGE_CODE_PATTERN = /^[a-z0-9][a-z0-9-]{1,47}$/;
 const PACKAGE_LIMITS = Object.freeze({
@@ -81,7 +83,7 @@ const servicePackageSchema = new Schema<ServicePackage>(
       type: String,
       enum: PACKAGE_CATEGORIES,
       required: true,
-      default: "Pond Package",
+      default: DEFAULT_PACKAGE_CATEGORY,
     },
     price: {
       type: Schema.Types.Decimal128,
@@ -168,13 +170,30 @@ async function removeLegacyPackageNameUniqueness(
   );
 }
 
+/**
+ * Packages created before categories existed were saved as "Pond Package".
+ * They are all PVC setups, so they move to that category. Safe to run on
+ * every startup: once updated, nothing matches.
+ */
+async function migrateLegacyPackageCategories(
+  ServicePackage: Model<ServicePackage>,
+): Promise<number> {
+  const result = await ServicePackage.collection.updateMany(
+    { category: { $nin: [...PACKAGE_CATEGORIES] } },
+    { $set: { category: DEFAULT_PACKAGE_CATEGORY } },
+  );
+  return result.modifiedCount;
+}
+
 export {
+  DEFAULT_PACKAGE_CATEGORY,
   PACKAGE_CATEGORIES,
   PACKAGE_CODE_PATTERN,
   PACKAGE_LIMITS,
   PACKAGE_STATUSES,
   RESERVED_PACKAGE_NAMES,
   getServicePackageModel,
+  migrateLegacyPackageCategories,
   normalizePackageName,
   removeLegacyPackageNameUniqueness,
   servicePackageSchema,
