@@ -385,7 +385,7 @@
     @apply opacity-70;
   }
   .pkg-media {
-    @apply relative grid h-44 place-items-center overflow-hidden bg-base-200 text-primary/30;
+    @apply relative grid h-60 place-items-center overflow-hidden bg-base-200 text-primary/30;
   }
   .pkg-media > img {
     @apply size-full object-cover;

@@ -79,7 +79,7 @@ async function seedServicePackages(
       code: definition.code,
       name: definition.name,
       description: definition.description,
-      category: "Pond Package",
+      category: "PVC Setup",
       price: fromCents(definition.priceCents),
       layers: definition.layers,
       dimensions: definition.dimensions,

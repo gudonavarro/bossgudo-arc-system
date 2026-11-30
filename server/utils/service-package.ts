@@ -1,10 +1,13 @@
 import type { Model, Types } from "mongoose";
 import { decimalToNumber, fromCents, parseAmountInput } from "./money";
 import {
+  DEFAULT_PACKAGE_CATEGORY,
+  PACKAGE_CATEGORIES,
   PACKAGE_LIMITS,
   PACKAGE_STATUSES,
   RESERVED_PACKAGE_NAMES,
   normalizePackageName,
+  type PackageCategory,
   type PackageStatus,
   type ServicePackage,
 } from "../models/service-package";
@@ -18,6 +21,7 @@ export type FieldResult<T> =
 /** Package fields an administrator may set through the API. */
 export interface PackageInput {
   name?: string;
+  category?: PackageCategory;
   description?: string;
   layers?: string;
   dimensions?: string;
@@ -107,7 +111,13 @@ const FIELD_READERS: FieldReaders = {
   },
   featured: (value) =>
     typeof value === "boolean" ? { value } : { error: "Featured must be true or false." },
+  category: (value) =>
+    (PACKAGE_CATEGORIES as readonly unknown[]).includes(value)
+      ? { value: value as PackageCategory }
+      : { error: `Category must be one of: ${PACKAGE_CATEGORIES.join(", ")}.` },
 };
+/** Fields a new package may leave out; they get their default value. */
+const OPTIONAL_FIELDS = new Set(["featured", "category"]);
 
 /**
  * Validates package details from an admin request. Only known fields are
@@ -121,7 +131,7 @@ function validatePackageInput(
   const value: Record<string, unknown> = {};
   for (const [field, read] of Object.entries(FIELD_READERS) as [string, (value: unknown) => FieldResult<unknown>][]) {
     if (body[field] === undefined) {
-      if (partial || field === "featured") continue;
+      if (partial || OPTIONAL_FIELDS.has(field)) continue;
       // Every reader rejects a missing value with its "required" message.
       return { error: read(undefined).error ?? "Provide package details." };
     }
@@ -197,6 +207,16 @@ function toPlain(document: PackageSource): StoredPackage {
     : (document as StoredPackage);
 }
 
+/**
+ * The package's category, or the default (PVC Setup) for an older
+ * "Pond Package" record that the startup migration has not updated yet.
+ */
+function packageCategory(value: unknown): PackageCategory {
+  return (PACKAGE_CATEGORIES as readonly unknown[]).includes(value)
+    ? (value as PackageCategory)
+    : DEFAULT_PACKAGE_CATEGORY;
+}
+
 /** Package fields safe for anyone choosing a package (no ids or audit data). */
 function serializePublicPackage(document: PackageSource) {
   const pkg = toPlain(document);
@@ -204,7 +224,7 @@ function serializePublicPackage(document: PackageSource) {
     code: pkg.code,
     name: pkg.name,
     description: pkg.description,
-    category: pkg.category,
+    category: packageCategory(pkg.category),
     price: decimalToNumber(pkg.price),
     layers: pkg.layers,
     dimensions: pkg.dimensions,
@@ -239,7 +259,7 @@ function packageSnapshot(
     code: pkg.code,
     name: pkg.name,
     description: pkg.description,
-    category: pkg.category,
+    category: packageCategory(pkg.category),
     layers: pkg.layers,
     dimensions: pkg.dimensions,
     inclusions: [...(pkg.inclusions ?? [])],
@@ -249,6 +269,7 @@ function packageSnapshot(
 
 export {
   generatePackageCode,
+  packageCategory,
   packageImageUrl,
   packageSnapshot,
   serializeAdminPackage,

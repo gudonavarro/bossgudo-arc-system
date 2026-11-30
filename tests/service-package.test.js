@@ -109,7 +109,7 @@ const storedPackage = {
   code: "pk1",
   name: "Pond Starter Package",
   description: "Starter",
-  category: "Pond Package",
+  category: "PVC Setup",
   price: decimal("6500.00"),
   layers: "1 layer",
   dimensions: "2 m × 2 m",
@@ -135,7 +135,7 @@ test("public serialization exposes catalog fields only", () => {
     code: "pk1",
     name: "Pond Starter Package",
     description: "Starter",
-    category: "Pond Package",
+    category: "PVC Setup",
     price: 6500,
     layers: "1 layer",
     dimensions: "2 m × 2 m",
@@ -198,4 +198,45 @@ test("seedServicePackages inserts only missing packages and tolerates races", as
     }
   }
   await assert.rejects(seedServicePackages(BrokenPackage), /connection lost/);
+});
+
+test("packages have a PVC or slotted angle bar category, PVC by default", () => {
+  const {
+    DEFAULT_PACKAGE_CATEGORY,
+    PACKAGE_CATEGORIES,
+  } = jiti("../server/models/service-package");
+  assert.deepEqual([...PACKAGE_CATEGORIES], ["PVC Setup", "Slotted Angle Bar Setup"]);
+  assert.equal(DEFAULT_PACKAGE_CATEGORY, "PVC Setup");
+  assert.equal("category" in validatePackageInput(validBody).value, false, "a new package may leave it out");
+  assert.equal(
+    validatePackageInput({ ...validBody, category: "Slotted Angle Bar Setup" }).value.category,
+    "Slotted Angle Bar Setup",
+  );
+  assert.match(validatePackageInput({ ...validBody, category: "Pond Package" }).error, /Category must be one of/);
+  assert.match(validatePackageInput({ category: "Steel" }, { partial: true }).error, /Category/);
+  assert.deepEqual(validatePackageInput({ category: "PVC Setup" }, { partial: true }).value, { category: "PVC Setup" });
+});
+
+test("older Pond Package records move to PVC Setup on startup", async () => {
+  const { migrateLegacyPackageCategories } = jiti("../server/models/service-package");
+  let call;
+  const ServicePackage = {
+    collection: {
+      updateMany: async (filter, update) => {
+        call = { filter, update };
+        return { modifiedCount: 3 };
+      },
+    },
+  };
+  assert.equal(await migrateLegacyPackageCategories(ServicePackage), 3);
+  assert.deepEqual(call.filter, { category: { $nin: ["PVC Setup", "Slotted Angle Bar Setup"] } });
+  assert.deepEqual(call.update, { $set: { category: "PVC Setup" } });
+});
+
+test("an older Pond Package record is shown and booked as a PVC setup", () => {
+  const legacy = { code: "old", name: "Old", description: "d", category: "Pond Package", price: mongoose.Types.Decimal128.fromString("100.00"), layers: "1", dimensions: "1x1", inclusions: [] };
+  assert.equal(serializePublicPackage(legacy).category, "PVC Setup");
+  assert.equal(serializeAdminPackage(legacy).category, "PVC Setup");
+  assert.equal(packageSnapshot(legacy).category, "PVC Setup");
+  assert.equal(serializePublicPackage({ ...legacy, category: "Slotted Angle Bar Setup" }).category, "Slotted Angle Bar Setup");
 });

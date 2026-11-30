@@ -396,9 +396,41 @@ function toCatalogPackage(server) {
     inclusions: server.inclusions || [],
     freebie: (server.inclusions || []).map(cleanInclusion).join(" · "),
     featured: Boolean(server.featured),
+    // Unknown or older categories ("Pond Package") show as the first category.
+    category: PACKAGE_CATEGORY_INFO.some(([name]) => name === server.category)
+      ? server.category
+      : PACKAGE_CATEGORY_INFO[0][0],
     image: server.imageUrl || null,
     active: true,
   };
+}
+/* Package categories, in the order they appear. Shown as sections in the
+   Shop and the booking package step; a category with no active packages is
+   left out, so a new category appears once its first package is added. */
+const PACKAGE_CATEGORY_INFO = [
+  ["PVC Setup", "Pond setups built on a PVC frame."],
+  ["Slotted Angle Bar Setup", "Pond setups built on a slotted angle bar frame."],
+];
+function packageCategorySlug(category) {
+  return category.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-");
+}
+/**
+ * One section per category that has packages, each with a heading, a short
+ * description and its cards. `small` uses smaller headings (booking wizard).
+ */
+function packageCategorySections(packages, renderCard, { small = false, idPrefix = "cat" } = {}) {
+  const headingClass = small ? "text-lg font-semibold" : "section-title text-2xl";
+  return PACKAGE_CATEGORY_INFO.map(([category, description]) => {
+    const items = packages.filter((item) => item.category === category);
+    if (!items.length) return "";
+    const id = `${idPrefix}-${packageCategorySlug(category)}`;
+    return `<section class="mt-8 first:mt-0" aria-labelledby="${id}"><h2 id="${id}" class="${headingClass}">${safe(category)}</h2><p class="muted mt-1 text-sm">${safe(description)}</p><div class="pkg-grid mt-4">${items.map(renderCard).join("")}</div></section>`;
+  }).join("");
+}
+/** The Custom Pond Design option, in its own section after the categories. */
+function customPondSection(card, { small = false, idPrefix = "cat" } = {}) {
+  const headingClass = small ? "text-lg font-semibold" : "section-title text-2xl";
+  return `<section class="mt-8 first:mt-0" aria-labelledby="${idPrefix}-custom"><h2 id="${idPrefix}-custom" class="${headingClass}">Custom Pond Design</h2><p class="muted mt-1 text-sm">Set your own layers, size and filtration.</p><div class="pkg-grid mt-4">${card}</div></section>`;
 }
 async function loadServicePackages() {
   if (packageCatalogState === "loading") return;
@@ -475,6 +507,17 @@ function packagePhoto(x, cls = "package-photo") {
 function pkgImg(x) {
   if (!x.image) return `<span class="pkg-placeholder" role="img" aria-label="${safe(x.name)} (no photo yet)">${icon("shrimp", "size-14")}</span>`;
   return `<img src="${safe(x.image)}" alt="${safe(x.name)}" loading="lazy" onerror="this.style.display='none'">`;
+}
+/**
+ * Shop card photo that opens in the photo lightbox, so customers can see the
+ * whole photo (the card crops it). Packages without a photo keep the
+ * placeholder. The link still points at the photo for modified clicks.
+ */
+function pkgImgLightbox(x) {
+  if (!x.image) return pkgImg(x);
+  const src = safe(x.image);
+  const name = safe(x.name);
+  return `<a href="${src}" target="_blank" rel="noopener" data-lightbox data-lightbox-title="${name}" aria-haspopup="dialog" aria-label="${name} photo (opens a larger view)" class="group absolute inset-0 block cursor-pointer"><img src="${src}" alt="${name}" loading="lazy" class="size-full object-cover transition-opacity group-hover:opacity-90" onerror="this.style.display='none'"><span class="badge pointer-events-none absolute right-3 bottom-3 gap-1 border-base-300 bg-base-100/90 text-xs font-medium opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">${icon("eye", "size-3")}View larger</span></a>`;
 }
 function customPrice(layersStr, w, h, filt) {
   const layers = Math.min(3, Math.max(1, Number.parseInt(layersStr, 10) || 1));
@@ -909,25 +952,34 @@ function payClass(p) {
  * verified, Confirmed -> Ongoing -> Completed are owner steps, then the
  * delivery fee.
  */
+/** Waiting on the customer: a new receipt if the last one was rejected. */
+function receiptWait(b, waiting, corrected = "Waiting for corrected receipt") {
+  return { wait: b.payment === "Rejected" ? corrected : waiting };
+}
+function verifyPaymentAction(b) {
+  const isBalance = b.pendingPayment?.paymentTarget === "balance" || b.proof?.target === "balance";
+  return {
+    label: isBalance ? "Verify balance payment" : "Verify down payment",
+    fn: `reviewPayment('${b.ref}')`,
+    cls: "btn-primary",
+  };
+}
+/** Next step once the service is done: delivery fee, then the balance. */
+function completedBookingAction(b) {
+  if (b.payment === "Paid") return { done: true, label: "All done" };
+  if (b.deliveryFee == null)
+    return {
+      label: "Set delivery fee",
+      fn: `openPricing('${b.ref}')`,
+      cls: "btn-primary",
+    };
+  return receiptWait(b, "Waiting for customer to pay balance", "Waiting for corrected balance receipt");
+}
 function nextAction(b) {
   if (["Rejected", "Cancelled"].includes(b.booking))
     return { done: true, label: "Closed" };
-  if (b.payment === "Verification Pending")
-    return {
-      label:
-        b.pendingPayment?.paymentTarget === "balance" || b.proof?.target === "balance"
-          ? "Verify balance payment"
-          : "Verify down payment",
-      fn: `reviewPayment('${b.ref}')`,
-      cls: "btn-primary",
-    };
-  if (b.booking === "Confirmed" && !depositPaid(b))
-    return {
-      wait:
-        b.payment === "Rejected"
-          ? "Waiting for corrected receipt"
-          : "Waiting for down payment",
-    };
+  if (b.payment === "Verification Pending") return verifyPaymentAction(b);
+  if (b.booking === "Confirmed" && !depositPaid(b)) return receiptWait(b, "Waiting for down payment");
   if (b.booking === "Confirmed")
     return {
       label: "Start service",
@@ -940,30 +992,8 @@ function nextAction(b) {
       fn: `updateBooking('${b.ref}','Completed')`,
       cls: "btn-primary",
     };
-  if (
-    b.booking === "Completed" &&
-    b.payment !== "Paid" &&
-    b.deliveryFee == null
-  )
-    return {
-      label: "Set delivery fee",
-      fn: `openPricing('${b.ref}')`,
-      cls: "btn-primary",
-    };
-  if (b.booking === "Completed" && b.payment !== "Paid")
-    return {
-      wait:
-        b.payment === "Rejected"
-          ? "Waiting for corrected balance receipt"
-          : "Waiting for customer to pay balance",
-    };
-  if (["Pending", "Approved"].includes(b.booking))
-    return {
-      wait:
-        b.payment === "Rejected"
-          ? "Waiting for corrected receipt"
-          : "Waiting for down payment",
-    };
+  if (b.booking === "Completed") return completedBookingAction(b);
+  if (["Pending", "Approved"].includes(b.booking)) return receiptWait(b, "Waiting for down payment");
   return { done: true, label: "All done" };
 }
 function tracker(b, s) {
@@ -1064,8 +1094,10 @@ function crumbs(trail) {
   const items = trail.map((item) => `<li>${safe(item)}</li>`).join("");
   return `<nav class="breadcrumbs py-0 text-sm text-base-content/65" aria-label="Breadcrumb"><ul>${items}</ul></nav>`;
 }
-function pageHead(trail, title, sub = "", actions = "") {
-  const subtitle = sub ? `<p class="page-sub">${sub}</p>` : "";
+function pageHead(trail, title, sub = "", actions = "", { wideSub = false } = {}) {
+  // wideSub lets a short subtitle use the full width (one line on desktop).
+  const subClass = wideSub ? "page-sub max-w-none" : "page-sub";
+  const subtitle = sub ? `<p class="${subClass}">${sub}</p>` : "";
   const actionMarkup = actions
     ? `<div class="flex flex-wrap items-center gap-2">${actions}</div>`
     : "";
@@ -1216,6 +1248,31 @@ function calendarHtml(kind = "service", mode = "select") {
   ).join("");
   return blankDays + dayMarkup;
 }
+/**
+ * Look and action of an open (future weekend) day. The admin sees Booked,
+ * Closed and Available and can open or close dates; customers see
+ * Available or Unavailable and can pick available dates.
+ */
+function calendarDayState(kind, value, mode, blocked) {
+  if (mode === "admin") return adminCalendarDayState(kind, value, blocked);
+  if (blocked) return { className: "cal-day is-unavailable", title: "Unavailable", attributes: "" };
+  return {
+    className: "cal-day is-available",
+    title: "Available",
+    attributes: `onclick="pickDate('${kind}','${value}')"`,
+  };
+}
+function adminCalendarDayState(kind, value, blocked) {
+  if (blocked?.status === "Booked") {
+    const reference = blocked.booking ? ` (${blocked.booking.reference})` : "";
+    return { className: "cal-day is-booked", title: "Booked" + reference + ". Cannot be changed", attributes: "" };
+  }
+  return {
+    className: blocked ? "cal-day is-unavailable" : "cal-day is-available",
+    title: blocked ? "Closed. Click to reopen" : "Available. Click to close",
+    attributes: `onclick="toggleBlock('${kind}','${value}')"`,
+  };
+}
 function calendarDayHtml(day, kind, mode, selectedDateForKind) {
   const date = new Date(calYear, calMonth, day);
   const isWeekend = date.getDay() === 0 || date.getDay() === 6;
@@ -1224,25 +1281,11 @@ function calendarDayHtml(day, kind, mode, selectedDateForKind) {
   // Nothing can be picked until the latest dates have loaded.
   const isOpen = isWeekend && value > TODAY_ISO && availabilityState === "loaded";
   const blocked = blockedDates[kind].get(value);
-  const isBlocked = Boolean(blocked);
-  const isBooked = blocked?.status === "Booked";
-  let className = "cal-day";
-  let attributes = "";
-  let title = "Not selectable";
-
-  if (isOpen && mode === "admin" && isBooked) className += " is-booked";
-  else if (isOpen) className += isBlocked ? " is-unavailable" : " is-available";
-  if (mode === "admin" && isOpen && isBooked) {
-    title = `Booked${blocked.booking ? ` (${blocked.booking.reference})` : ""}. Cannot be changed`;
-  } else if (mode === "admin" && isOpen) {
-    title = isBlocked ? "Closed. Click to reopen" : "Available. Click to close";
-    attributes = `onclick="toggleBlock('${kind}','${value}')"`;
-  } else if (mode !== "admin" && isOpen && !isBlocked) {
-    title = "Available";
-    attributes = `onclick="pickDate('${kind}','${value}')"`;
-  } else if (mode !== "admin" && isOpen) {
-    title = "Unavailable";
-  }
+  const state = isOpen
+    ? calendarDayState(kind, value, mode, blocked)
+    : { className: "cal-day", title: "Not selectable", attributes: "" };
+  let { className, attributes } = state;
+  const { title } = state;
   const isSelected = mode !== "admin" && selectedDateForKind === value;
   if (isSelected) className += " is-selected";
   if (attributes)
@@ -1365,7 +1408,7 @@ function lightboxDialog() {
     const step = event.target.closest("[data-lightbox-step]");
     if (step) {
       showLightboxPhoto(lightboxIndex + Number(step.dataset.lightboxStep));
-    } else if (event.target === box || event.target.closest("[data-lightbox-close]") || event.target.hasAttribute("data-lightbox-dismiss")) {
+    } else if (event.target === box || event.target.closest("[data-lightbox-close]") || event.target.dataset?.lightboxDismiss !== undefined) {
       // The close button, or a click on the backdrop around the photo.
       box.close();
     }
@@ -1831,6 +1874,12 @@ async function submitVisit() {
     if (availabilityState !== "loading") availabilityState = "idle";
   }
 }
+function bookedDateLine(entry) {
+  const who = entry.booking
+    ? safe(entry.booking.reference) + " · " + safe(entry.booking.customerName)
+    : "Booked";
+  return `<div class="summary-line"><span>${fmtDate(entry.date)}</span><strong>${who}</strong></div>`;
+}
 function adminCalendar() {
   const kind = calKind;
   const dates = [...blockedDates[kind].values()].sort((a, b) => a.date.localeCompare(b.date));
@@ -1844,15 +1893,13 @@ function adminCalendar() {
     ).join("")
     : '<p class="muted text-sm">No closed dates.</p>';
   const bookedMarkup = bookedDates.length
-    ? bookedDates.map((entry) =>
-      `<div class="summary-line"><span>${fmtDate(entry.date)}</span><strong>${entry.booking ? `${safe(entry.booking.reference)} · ${safe(entry.booking.customerName)}` : "Booked"}</strong></div>`,
-    ).join("")
+    ? bookedDates.map(bookedDateLine).join("")
     : '<p class="muted text-sm">No booked dates.</p>';
   return `<div class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">Calendar controls</h2><p class="muted text-sm">Open or close weekend dates. Customers can select only available dates.</p></div><div role="tablist" class="tabs tabs-box tabs-sm">${tab("service", "Package service calendar")}${tab("visit", "Visitation calendar")}</div></div><div class="cal-wrap p-4 sm:p-5">${calendarBlock(kind, "admin")}<div class="space-y-4"><div class="tile"><h3 class="tile-title">${icon("calendar-days", "size-4 text-primary")}Closed dates</h3>${closedMarkup}</div><div class="tile"><h3 class="tile-title">${icon("calendar-check", "size-4 text-primary")}Booked dates</h3>${bookedMarkup}</div><div class="notice">Click an available weekend date to close it, or a closed date to reopen it. Changes are saved right away and customers see them on the booking calendar. Booked dates cannot be changed; cancel the booking to free its date. Past dates cannot be changed.</div></div></div></div>`;
 }
 function pkgCardPublic(x) {
   const featured = x.featured ? `<span class="pkg-badge badge badge-accent gap-1">${icon("star", "size-3")}Most popular</span>` : "";
-  return `<article class="pkg-card"><div class="pkg-media">${pkgImg(x)}${featured}</div><div class="pkg-body"><h3>${safe(x.name)}</h3><p class="pkg-desc">${safe(x.description)}</p>${pkgChips(safe(x.layers), safe(x.dimensions))}${inclusionList(x)}<div class="pkg-foot"><div class="price-big"><small>Package price</small>${money(x.price)}</div><button class="btn btn-primary" onclick="choosePkgById('${x.id}')">Choose${icon("arrow-right")}</button></div></div></article>`;
+  return `<article class="pkg-card"><div class="pkg-media">${pkgImgLightbox(x)}${featured}</div><div class="pkg-body"><h3>${safe(x.name)}</h3><p class="pkg-desc">${safe(x.description)}</p>${pkgChips(safe(x.layers), safe(x.dimensions))}${inclusionList(x)}<div class="pkg-foot"><div class="price-big"><small>Package price</small>${money(x.price)}</div><button class="btn btn-primary" onclick="choosePkgById('${x.id}')">Choose${icon("arrow-right")}</button></div></div></article>`;
 }
 function pkgCardCustom() {
   return `<article class="pkg-card custom"><div class="pkg-media"><span class="pkg-placeholder">${icon("ruler", "size-14")}</span></div><div class="pkg-body"><h3>Custom Pond Design</h3><p class="pkg-desc">None of the packages fit? Choose 1–3 layers, enter your pond’s width and length, and decide on filtration.</p>${pkgChips("Up to 3 layers", "Your own size")}<div class="pkg-foot"><div class="price-big"><small>Price from your size</small>${money(pondRatePerSqmPerLayer)}<small>per m² per layer</small></div><button class="btn btn-primary" onclick="choosePkgById('custom')">Design${icon("arrow-right")}</button></div></div></article>`;
@@ -1864,7 +1911,9 @@ function shop() {
     !status && !act.length
       ? `<div class="notice mt-5">No predefined packages are available right now. You can still book a Custom Pond Design.</div>`
       : "";
-  const cards = status ? "" : act.map(pkgCardPublic).join("") + pkgCardCustom();
+  const cards = status
+    ? ""
+    : packageCategorySections(act, pkgCardPublic) + customPondSection(pkgCardCustom());
   const pricing = [
     ["ruler", "Custom pond price", `Width × length × ${money(pondRatePerSqmPerLayer)} per m² per layer, plus ${money(filtrationEstimate)} if filtration is selected.`],
     ["smartphone", "50% down payment", "You pay 50% when you book. Your booking is confirmed when you submit it, and the owner verifies the payment."],
@@ -1873,7 +1922,7 @@ function shop() {
   const pricingMarkup = pricing
     .map(([name, title, text]) => `<div class="flex gap-3"><span class="icon-chip shrink-0">${icon(name, "size-5")}</span><div><h3 class="font-semibold">${title}</h3><p class="muted mt-1 text-sm leading-relaxed">${text}</p></div></div>`)
     .join("");
-  return `${pageHead(["Home", "Shop"], "Shop", "Browse the owner’s predefined pond packages, each with one included freebie. Choose one option per booking, or design your own pond.")}${status}${empty}<div class="pkg-grid">${cards}</div><section class="panel mt-8" aria-labelledby="pricingTitle"><h2 id="pricingTitle" class="section-title text-2xl">How pricing works</h2><div class="mt-5 grid gap-6 md:grid-cols-3">${pricingMarkup}</div></section>`;
+  return `${pageHead(["Home", "Shop"], "Shop", "Browse the owner’s predefined pond packages, each with one included freebie. Choose one option per booking, or design your own pond.", "", { wideSub: true })}${status}${empty}<div>${cards}</div><section class="panel mt-8" aria-labelledby="pricingTitle"><h2 id="pricingTitle" class="section-title text-2xl">How pricing works</h2><div class="mt-5 grid gap-6 md:grid-cols-3">${pricingMarkup}</div></section>`;
 }
 
 function pkgCardSelect(x, custom) {
@@ -1908,14 +1957,15 @@ function packageStep() {
     return `<h2 class="step-title">Choose one service option</h2>${status}<div class="wizard-actions"><button class="btn" onclick="changeBookingType()">${icon("arrow-left")}Back</button></div>`;
   }
   const predefined = selectedPondPackage();
-  const packageCards = activePackages()
-    .map((item) => pkgCardSelect(item, false))
-    .join("") + pkgCardSelect(null, true);
+  const sectionOptions = { small: true, idPrefix: "step-cat" };
+  const packageCards =
+    packageCategorySections(activePackages(), (item) => pkgCardSelect(item, false), sectionOptions) +
+    customPondSection(pkgCardSelect(null, true), sectionOptions);
   let pondOptions = "";
   if (isCustomPond()) pondOptions = customPondPanel();
   else if (predefined) pondOptions = predefinedPondPanel(predefined);
   const notes = safe(extraNotes || window.bookingDraft?.notes || "");
-  return `<h2 class="step-title">Choose one service option</h2><p class="muted">Select one predefined package (each includes a freebie), or choose Custom Pond Design to set your own layers and dimensions.</p><div class="pkg-grid mt-5">${packageCards}</div>${pondOptions}<div class="field mt-6"><label for="notes">Notes for the owner (optional)</label><textarea class="textarea w-full" id="notes" placeholder="Share any other requirements..." oninput="extraNotes=this.value">${notes}</textarea></div><div class="wizard-actions"><button class="btn" onclick="changeBookingType()">${icon("arrow-left")}Back</button><button class="btn btn-primary" onclick="continueToSchedule()">Continue to Date${icon("arrow-right")}</button></div>`;
+  return `<h2 class="step-title">Choose one service option</h2><p class="muted">Select one predefined package (each includes a freebie), or choose Custom Pond Design to set your own layers and dimensions.</p><div class="mt-5">${packageCards}</div>${pondOptions}<div class="field mt-6"><label for="notes">Notes for the owner (optional)</label><textarea class="textarea w-full" id="notes" placeholder="Share any other requirements..." oninput="extraNotes=this.value">${notes}</textarea></div><div class="wizard-actions"><button class="btn" onclick="changeBookingType()">${icon("arrow-left")}Back</button><button class="btn btn-primary" onclick="continueToSchedule()">Continue to Date${icon("arrow-right")}</button></div>`;
 }
 function customPondPanel() {
   const layerOptions = ["1 layer", "2 layers", "3 layers"].map((layer) => {
@@ -3298,7 +3348,8 @@ function customerFilterButton([value, label]) {
 }
 function customerCountText() {
   const s = adminCustomerSummary;
-  return `${s ? `${s.totalCustomers} registered customers · ` : ""}repeat customer = at least two completed purchases.`;
+  const count = s ? s.totalCustomers + " registered customers · " : "";
+  return count + "repeat customer = at least two completed purchases.";
 }
 function setCPage(n) {
   cPage = Math.max(1, n);
@@ -3347,6 +3398,9 @@ function customerVisitHistoryRow(v) {
   const visitors = `${v.visitorCount} visitor${v.visitorCount === 1 ? "" : "s"}`;
   return `<div class="summary-line"><span>${safe(v.reference)} · ${safe(date)} · ${visitors}</span><strong><span class="badge badge-soft badge-sm ${visitStatusClass(v.status)}">${safe(v.status)}</span></strong></div>`;
 }
+function customerStatTile([label, value]) {
+  return `<div class="rounded-box border border-base-300 p-3"><p class="text-xs text-base-content/65">${label}</p><p class="mt-1 text-lg font-semibold">${value}</p></div>`;
+}
 /** Shows a customer's details and booking history from the server. */
 async function viewCustomer(id) {
   const close = '<button class="btn" onclick="closeModal()">Close</button>';
@@ -3363,12 +3417,13 @@ async function viewCustomer(id) {
     const lastBooking = s.lastBookingAt ? joinedDate(s.lastBookingAt) : "No bookings yet";
     const servicesMarkup = services.length ? services.map(customerServiceHistoryRow).join("") : '<p class="muted text-sm">No service bookings yet.</p>';
     const visitsMarkup = visits.length ? visits.map(customerVisitHistoryRow).join("") : '<p class="muted text-sm">No farm visits yet.</p>';
-    const body = `<div class="grid gap-3 sm:grid-cols-4">${[
+    const tiles = [
       ["Service bookings", s.serviceBookings],
       ["Completed services", s.completedBookings],
       ["Farm visits", s.visits],
       ["Total paid", money(s.totalPaid)],
-    ].map(([label, value]) => `<div class="rounded-box border border-base-300 p-3"><p class="text-xs text-base-content/65">${label}</p><p class="mt-1 text-lg font-semibold">${value}</p></div>`).join("")}</div><h4 class="modal-section">Contact</h4><div class="summary-line"><span>Contact number</span><strong>${safe(c.phoneNumber || "—")}</strong></div><div class="summary-line"><span>Email</span><strong>${safe(c.email || "—")}</strong></div><div class="summary-line"><span>Registered</span><strong>${safe(joinedDate(c.createdAt))}</strong></div><div class="summary-line"><span>Last booking</span><strong>${safe(lastBooking)}</strong></div><div class="summary-line"><span>Account</span><strong>${status}</strong></div><h4 class="modal-section">Service bookings (${s.serviceBookings})</h4>${servicesMarkup}<h4 class="modal-section">Farm visits (${s.visits})</h4>${visitsMarkup}`;
+    ].map(customerStatTile).join("");
+    const body = `<div class="grid gap-3 sm:grid-cols-4">${tiles}</div><h4 class="modal-section">Contact</h4><div class="summary-line"><span>Contact number</span><strong>${safe(c.phoneNumber || "—")}</strong></div><div class="summary-line"><span>Email</span><strong>${safe(c.email || "—")}</strong></div><div class="summary-line"><span>Registered</span><strong>${safe(joinedDate(c.createdAt))}</strong></div><div class="summary-line"><span>Last booking</span><strong>${safe(lastBooking)}</strong></div><div class="summary-line"><span>Account</span><strong>${status}</strong></div><h4 class="modal-section">Service bookings (${s.serviceBookings})</h4>${servicesMarkup}<h4 class="modal-section">Farm visits (${s.visits})</h4>${visitsMarkup}`;
     openModal(safe(c.name), c.isRepeat ? "Repeat customer" : "Customer", body, close, true);
   } catch (error) {
     openModal("Customer details", "", `<p role="alert">${safe(error instanceof Error ? error.message : "Unable to load this customer.")}</p>`, close);
@@ -3389,6 +3444,7 @@ let adminPackages = [],
   adminPackagesError = "",
   adminCustomPondPricing = null,
   pkgStatusFilter = "all",
+  pkgCategoryFilter = "all",
   packageFormPhoto = null;
 const PACKAGE_PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_PACKAGE_PHOTO_ORIGINAL = 8 * 1024 * 1024;
@@ -3450,6 +3506,7 @@ async function runPackageAction(action, successMessage) {
 function packageMatchesFilters(x) {
   if (pkgStatusFilter === "active" && !x.active) return false;
   if (pkgStatusFilter === "inactive" && x.active) return false;
+  if (pkgCategoryFilter !== "all" && x.category !== pkgCategoryFilter) return false;
   const q = pkgSearch.trim().toLowerCase();
   return !q || `${x.name} ${x.description} ${x.freebie} ${x.id}`.toLowerCase().includes(q);
 }
@@ -3458,7 +3515,7 @@ function pkgCardAdmin(x) {
   const code = safe(x.id);
   const featured = x.featured ? `<span class="pkg-badge badge badge-accent badge-sm gap-1">${icon("star", "size-3")}Featured</span>` : "";
   const status = inactive ? '<span class="badge badge-neutral badge-sm absolute top-3 right-3">Inactive</span>' : '<span class="badge badge-success badge-sm absolute top-3 right-3">Active</span>';
-  return `<article class="pkg-card ${inactive ? "is-hidden" : ""}"><div class="pkg-media h-40">${pkgImg(x)}${featured}${status}</div><div class="pkg-body p-4"><div class="flex items-start justify-between gap-2"><h3>${safe(x.name)}</h3><span class="badge badge-ghost badge-sm font-mono">${code}</span></div><p class="pkg-desc line-clamp-2">${safe(x.description)}</p>${pkgChips(safe(x.layers), safe(x.dimensions))}${inclusionList(x)}<div class="pkg-foot"><div class="price-big text-lg"><small>Package price</small>${money(x.price)}</div><div class="join"><button class="join-item btn btn-sm btn-square" onclick="movePackage('${code}','up')" aria-label="Move earlier" title="Move earlier">${icon("arrow-left")}</button><button class="join-item btn btn-sm btn-square" onclick="movePackage('${code}','down')" aria-label="Move later" title="Move later">${icon("arrow-right")}</button></div></div><div class="pkg-actions"><button class="btn btn-primary btn-sm" onclick="openPackageForm('${code}')">${icon("pencil")}Edit</button><button class="btn btn-sm" onclick="viewPackage('${code}')">Details</button><button class="btn btn-sm" onclick="togglePackage('${code}')">${inactive ? "Activate" : "Deactivate"}</button><button class="btn btn-sm" onclick="duplicatePackage('${code}')">${icon("copy")}Duplicate</button></div></div></article>`;
+  return `<article class="pkg-card ${inactive ? "is-hidden" : ""}"><div class="pkg-media h-40">${pkgImg(x)}${featured}${status}</div><div class="pkg-body p-4"><div class="flex items-start justify-between gap-2"><h3>${safe(x.name)}</h3><span class="badge badge-ghost badge-sm font-mono">${code}</span></div><p class="text-xs font-medium text-primary">${safe(x.category)}</p><p class="pkg-desc line-clamp-2">${safe(x.description)}</p>${pkgChips(safe(x.layers), safe(x.dimensions))}${inclusionList(x)}<div class="pkg-foot"><div class="price-big text-lg"><small>Package price</small>${money(x.price)}</div><div class="join"><button class="join-item btn btn-sm btn-square" onclick="movePackage('${code}','up')" aria-label="Move earlier" title="Move earlier">${icon("arrow-left")}</button><button class="join-item btn btn-sm btn-square" onclick="movePackage('${code}','down')" aria-label="Move later" title="Move later">${icon("arrow-right")}</button></div></div><div class="pkg-actions"><button class="btn btn-primary btn-sm" onclick="openPackageForm('${code}')">${icon("pencil")}Edit</button><button class="btn btn-sm" onclick="viewPackage('${code}')">Details</button><button class="btn btn-sm" onclick="togglePackage('${code}')">${inactive ? "Activate" : "Deactivate"}</button><button class="btn btn-ghost btn-sm text-error" onclick="deletePackage('${code}')">${icon("trash")}Delete</button></div></div></article>`;
 }
 function catalogGridMarkup() {
   if (!adminPackages.length) return `<div class="empty col-span-full">${icon("package", "size-8 mx-auto mb-2 text-base-content/40")}No packages yet. Add your first package.</div>`;
@@ -3488,7 +3545,16 @@ function adminCatalog() {
     statCard("Inactive", adminPackages.length - act.length, "eye-off", { tone: "info" }),
     statCard("Average active price", money(r2(avg)), "tag", { money: true }),
   ].join("");
-  return `<div class="grid gap-4 sm:grid-cols-3">${stats}</div>${customPondPricingPanel()}<section class="admin-card mt-6"><div class="admin-card-head"><div><h2 class="admin-card-title">Packages (${adminPackages.length})</h2><p class="muted text-xs">Add, edit, activate, deactivate, duplicate and reorder pond packages. Active packages appear on the Shop page and in the booking selector.</p></div><button class="btn btn-primary btn-sm" onclick="openPackageForm()">${icon("plus")}Add package</button></div><div class="admin-toolbar">${searchField("Search packages…", pkgSearch, "pkgSearch=this.value;refreshCatalogGrid()", "Search packages")}<div role="tablist" class="tabs tabs-box tabs-sm" aria-label="Filter packages">${filters}</div></div><div id="pkgHost" class="pkg-grid p-4 sm:p-5">${catalogGridMarkup()}</div></section>`;
+  return `<div class="grid gap-4 sm:grid-cols-3">${stats}</div>${customPondPricingPanel()}<section class="admin-card mt-6"><div class="admin-card-head"><div><h2 class="admin-card-title">Packages (${adminPackages.length})</h2><p class="muted text-xs">Add, edit, activate, deactivate, delete and reorder pond packages. Active packages appear on the Shop page and in the booking selector.</p></div><button class="btn btn-primary btn-sm" onclick="openPackageForm()">${icon("plus")}Add package</button></div><div class="admin-toolbar">${searchField("Search packages…", pkgSearch, "pkgSearch=this.value;refreshCatalogGrid()", "Search packages")}<div class="flex flex-wrap items-center gap-2"><div role="tablist" class="tabs tabs-box tabs-sm" aria-label="Filter packages">${filters}</div><select class="select select-sm w-auto" aria-label="Filter packages by category" onchange="pkgCategoryFilter=this.value;refreshCatalogGrid()">${packageCategoryOptions()}</select></div></div><div id="pkgHost" class="pkg-grid p-4 sm:p-5">${catalogGridMarkup()}</div></section>`;
+}
+function packageCategoryOptions() {
+  const options = [["all", "All categories"], ...PACKAGE_CATEGORY_INFO.map(([category]) => [category, category])];
+  return options
+    .map(([value, label]) => {
+      const selected = pkgCategoryFilter === value ? "selected" : "";
+      return `<option value="${safe(value)}" ${selected}>${safe(label)}</option>`;
+    })
+    .join("");
 }
 function refreshCatalogGrid() {
   const host = document.getElementById("pkgHost");
@@ -3499,7 +3565,7 @@ function viewPackage(code) {
   if (!x) return;
   const line = (label, value) => `<div class="summary-line"><span>${label}</span><strong>${value}</strong></div>`;
   const inclusions = x.inclusions.map((item) => `<li class="flex items-start gap-2">${icon("gift", "size-4 text-accent")}<span>${safe(cleanInclusion(item))}</span></li>`).join("");
-  const body = `<div class="overflow-hidden rounded-box">${packagePhoto(x)}</div><div class="my-3 flex flex-wrap gap-1.5"><span class="badge badge-soft ${x.active ? "badge-success" : "badge-neutral"}">${safe(x.status)}</span>${x.featured ? '<span class="badge badge-soft badge-warning">Featured</span>' : ""}</div>${line("Code", safe(x.id))}${line("Price", money(x.price))}${line("Layers", safe(x.layers))}${line("Dimensions", safe(x.dimensions))}<p class="mt-3 text-sm">${safe(x.description)}</p><h4 class="modal-section">Inclusions</h4><ul class="space-y-1 text-sm">${inclusions}</ul><h4 class="modal-section">History</h4>${line("Created", safe(serverTime(x.createdAt)) + optionalText(" · ", x.createdBy, safe))}${line("Last updated", safe(serverTime(x.updatedAt)) + optionalText(" · ", x.updatedBy, safe))}`;
+  const body = `<div class="overflow-hidden rounded-box">${packagePhoto(x)}</div><div class="my-3 flex flex-wrap gap-1.5"><span class="badge badge-soft ${x.active ? "badge-success" : "badge-neutral"}">${safe(x.status)}</span>${x.featured ? '<span class="badge badge-soft badge-warning">Featured</span>' : ""}</div>${line("Category", safe(x.category))}${line("Code", safe(x.id))}${line("Price", money(x.price))}${line("Layers", safe(x.layers))}${line("Dimensions", safe(x.dimensions))}<p class="mt-3 text-sm">${safe(x.description)}</p><h4 class="modal-section">Inclusions</h4><ul class="space-y-1 text-sm">${inclusions}</ul><h4 class="modal-section">History</h4>${line("Created", safe(serverTime(x.createdAt)) + optionalText(" · ", x.createdBy, safe))}${line("Last updated", safe(serverTime(x.updatedAt)) + optionalText(" · ", x.updatedBy, safe))}`;
   openModal("Package details", safe(x.name), body, `<button class="btn" onclick="closeModal()">Close</button><button class="btn btn-primary" onclick="openPackageForm('${safe(x.id)}')">${icon("pencil")}Edit</button>`, true);
 }
 function releasePackageFormPhoto() {
@@ -3530,7 +3596,13 @@ function openPackageForm(code) {
   const statusField = x
     ? `<p class="muted mt-3 text-sm">Status: <strong>${safe(x.status)}</strong> — use Activate / Deactivate on the package card to change it.</p>`
     : '<label class="check-row"><input class="checkbox checkbox-primary checkbox-sm mt-0.5" type="checkbox" id="m_pact" checked><span>Active (available to customers)</span></label>';
-  const body = `<div class="field-grid">${fld("m_pname", "Package name", x?.name, "text", 'maxlength="70"')}${fld("m_pprice", "Package price (₱)", x?.price ?? "", "number", 'min="0.01" step="0.01"')}${fld("m_players", "Included layers", x?.layers, "text", 'maxlength="40" placeholder="e.g. 2 layers"')}${fld("m_pdim", "Standard dimensions", x?.dimensions, "text", 'maxlength="40" placeholder="e.g. 2 m × 3 m"')}</div><div class="field"><label for="m_pincl">Inclusions (one per line, up to 10)</label><textarea class="textarea w-full" id="m_pincl" maxlength="1300" placeholder="e.g. Free starter water-test kit">${inclusions}</textarea></div><div class="field"><label for="m_pdesc">Description</label><textarea class="textarea w-full" id="m_pdesc" maxlength="500">${safe(x?.description || "")}</textarea></div><div class="field"><span class="field-label">Package photo</span><p class="muted text-xs">JPG, PNG or WEBP, up to 8 MB. Large photos are resized to 1,200 px.</p><div id="m_pphotoHost">${packagePhotoPreview(x)}</div></div><label class="check-row"><input class="checkbox checkbox-primary checkbox-sm mt-0.5" type="checkbox" id="m_pfeat" ${x?.featured ? "checked" : ""}><span>Feature this package (shows a “Most popular” badge)</span></label>${statusField}${FORM_ERROR_MARKUP}`;
+  const categoryField = sel(
+    "m_pcat",
+    "Category",
+    PACKAGE_CATEGORY_INFO.map(([category]) => category),
+    x?.category || PACKAGE_CATEGORY_INFO[0][0],
+  );
+  const body = `${categoryField}<div class="field-grid">${fld("m_pname", "Package name", x?.name, "text", 'maxlength="70"')}${fld("m_pprice", "Package price (₱)", x?.price ?? "", "number", 'min="0.01" step="0.01"')}${fld("m_players", "Included layers", x?.layers, "text", 'maxlength="40" placeholder="e.g. 2 layers"')}${fld("m_pdim", "Standard dimensions", x?.dimensions, "text", 'maxlength="40" placeholder="e.g. 2 m × 3 m"')}</div><div class="field"><label for="m_pincl">Inclusions (one per line, up to 10)</label><textarea class="textarea w-full" id="m_pincl" maxlength="1300" placeholder="e.g. Free starter water-test kit">${inclusions}</textarea></div><div class="field"><label for="m_pdesc">Description</label><textarea class="textarea w-full" id="m_pdesc" maxlength="500">${safe(x?.description || "")}</textarea></div><div class="field"><span class="field-label">Package photo</span><p class="muted text-xs">JPG, PNG or WEBP, up to 8 MB. Large photos are resized to 1,200 px.</p><div id="m_pphotoHost">${packagePhotoPreview(x)}</div></div><label class="check-row"><input class="checkbox checkbox-primary checkbox-sm mt-0.5" type="checkbox" id="m_pfeat" ${x?.featured ? "checked" : ""}><span>Feature this package (shows a “Most popular” badge)</span></label>${statusField}${FORM_ERROR_MARKUP}`;
   openModal(
     x ? "Edit package" : "Add package",
     x ? safe(x.name) : "",
@@ -3614,6 +3686,7 @@ function readPackageForm(isNew) {
     description: V("m_pdesc"),
     inclusions: (document.getElementById("m_pincl")?.value || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
     featured: Boolean(document.getElementById("m_pfeat")?.checked),
+    category: V("m_pcat") || PACKAGE_CATEGORY_INFO[0][0],
   };
   if (isNew) values.status = document.getElementById("m_pact")?.checked ? "Active" : "Inactive";
   if (!values.name || !values.layers || !values.dimensions || !values.description) {
@@ -3697,11 +3770,18 @@ async function togglePackage(code) {
     next === "Active" ? "Package is now available to customers." : "Package is now inactive.",
   );
 }
-async function duplicatePackage(code) {
-  if (!adminPackageByCode(code)) return;
+/** Deletes a package after confirmation. Past bookings keep their details. */
+async function deletePackage(code) {
+  const x = adminPackageByCode(code);
+  if (!x || adminActionPending) return;
+  const confirmed = await confirmDialog(
+    `"${x.name}" will be removed from the catalog and customers will no longer see it. This cannot be undone. Past bookings keep their package details. To hide it for now instead, use Deactivate.`,
+    { title: "Delete this package?", confirmLabel: "Delete package", danger: true },
+  );
+  if (!confirmed || adminActionPending) return;
   await runPackageAction(
-    () => bookingApiRequest(`${adminPackagePath(code)}/duplicate`, { method: "POST" }),
-    "Duplicated as inactive. Edit it, then activate it.",
+    () => bookingApiRequest(adminPackagePath(code), { method: "DELETE" }),
+    "Package deleted.",
   );
 }
 async function movePackage(code, direction) {
@@ -3746,17 +3826,21 @@ async function faqApiRequest(path, options = {}) {
   return result;
 }
 
+/** The FAQ list address with the current search and status filter. */
+function faqListUrl() {
+  const params = new URLSearchParams();
+  if (faqSearch.trim()) params.set("search", faqSearch.trim());
+  if (faqStatus !== "all") params.set("status", faqStatus);
+  const query = params.toString();
+  return query ? "/api/admin/faqs?" + query : "/api/admin/faqs";
+}
 async function loadFaqs(force = false) {
   if (!force && (faqLoading || faqsLoaded)) return;
   faqLoading = true;
   faqLoadError = "";
   const requestId = ++faqRequest;
-  const params = new URLSearchParams();
-  if (faqSearch.trim()) params.set("search", faqSearch.trim());
-  if (faqStatus !== "all") params.set("status", faqStatus);
-  const query = params.toString();
   try {
-    const result = await faqApiRequest(`/api/admin/faqs${query ? `?${query}` : ""}`);
+    const result = await faqApiRequest(faqListUrl());
     if (requestId !== faqRequest) return;
     if (!Array.isArray(result.faqs)) {
       throw new TypeError("The FAQ service returned invalid FAQ data.");
@@ -3807,6 +3891,10 @@ function setFaqStatus(status) {
   faqStatus = status;
   reloadFaqs();
 }
+function faqStatusTab([value]) {
+  const active = faqStatus === value;
+  return `<button role="tab" class="tab ${active ? "tab-active" : ""}" aria-selected="${active}" data-faq-status="${value}" onclick="setFaqStatus('${value}')">${faqStatusLabel(value)}</button>`;
+}
 function faqStatusLabel(status) {
   const label = FAQ_STATUS_FILTERS.find(([value]) => value === status)?.[1] ?? status;
   const count = faqCounts ? { all: faqCounts.total, active: faqCounts.active, inactive: faqCounts.inactive }[status] : null;
@@ -3848,7 +3936,7 @@ function faqContentMarkup() {
 function adminFaqs() {
   if (!faqsLoaded && !faqLoading && !faqLoadError) void loadFaqs();
   const faqContent = faqContentMarkup();
-  return `<section class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">${icon("message-circle", "size-4 text-primary")}Test the assistant</h2><p class="muted text-xs">Type a customer question to see which active FAQ answer the assistant returns.</p></div></div><div class="p-5"><div class="join w-full"><label class="input join-item w-full">${icon("search", "size-4 text-base-content/40")}<input id="faqTestInput" class="grow" placeholder="Type a customer question…" aria-label="Customer question to test" onkeydown="if(event.key==='Enter')testFaq()"></label><button class="btn btn-primary join-item" onclick="testFaq()">Test</button></div><div id="faqTest" class="notice mt-3 whitespace-pre-line" aria-live="polite">The answer will appear here.</div></div></section><section class="admin-card mt-6"><div class="admin-card-head"><div><h2 class="admin-card-title">Assistant FAQs</h2><p class="muted text-xs" id="faqSummary">${faqSummaryText()}</p></div><div class="mini-actions"><button class="btn btn-sm" onclick="reloadFaqs()">${icon("refresh-cw")}Refresh</button><button class="btn btn-primary btn-sm" onclick="openFaqForm()">${icon("plus")}Add FAQ</button></div></div><div class="admin-toolbar">${searchField("Search questions, answers or keywords…", faqSearch, "searchFaqs(this.value)", "Search FAQs")}<div role="tablist" class="tabs tabs-box tabs-sm" aria-label="Filter FAQs by status">${FAQ_STATUS_FILTERS.map(([value]) => `<button role="tab" class="tab ${faqStatus === value ? "tab-active" : ""}" aria-selected="${faqStatus === value}" data-faq-status="${value}" onclick="setFaqStatus('${value}')">${faqStatusLabel(value)}</button>`).join("")}</div></div><div id="faqHost">${faqContent}</div></section>`;
+  return `<section class="admin-card"><div class="admin-card-head"><div><h2 class="admin-card-title">${icon("message-circle", "size-4 text-primary")}Test the assistant</h2><p class="muted text-xs">Type a customer question to see which active FAQ answer the assistant returns.</p></div></div><div class="p-5"><div class="join w-full"><label class="input join-item w-full">${icon("search", "size-4 text-base-content/40")}<input id="faqTestInput" class="grow" placeholder="Type a customer question…" aria-label="Customer question to test" onkeydown="if(event.key==='Enter')testFaq()"></label><button class="btn btn-primary join-item" onclick="testFaq()">Test</button></div><div id="faqTest" class="notice mt-3 whitespace-pre-line" aria-live="polite">The answer will appear here.</div></div></section><section class="admin-card mt-6"><div class="admin-card-head"><div><h2 class="admin-card-title">Assistant FAQs</h2><p class="muted text-xs" id="faqSummary">${faqSummaryText()}</p></div><div class="mini-actions"><button class="btn btn-sm" onclick="reloadFaqs()">${icon("refresh-cw")}Refresh</button><button class="btn btn-primary btn-sm" onclick="openFaqForm()">${icon("plus")}Add FAQ</button></div></div><div class="admin-toolbar">${searchField("Search questions, answers or keywords…", faqSearch, "searchFaqs(this.value)", "Search FAQs")}<div role="tablist" class="tabs tabs-box tabs-sm" aria-label="Filter FAQs by status">${FAQ_STATUS_FILTERS.map(faqStatusTab).join("")}</div></div><div id="faqHost">${faqContent}</div></section>`;
 }
 
 async function testFaq() {
@@ -3868,14 +3956,7 @@ async function testFaq() {
     });
     if (!result.matched) {
       resultElement.innerHTML = '<p class="text-xs font-semibold text-base-content/65">No active FAQ matched, so the assistant gives its standard reply:</p><p class="mt-1"></p>';
-      const reply = resultElement.lastElementChild;
-      const anchor = chatHighlightLink(result.answer, result.highlight);
-      if (anchor) {
-        const at = result.answer.indexOf(result.highlight.text);
-        reply.append(result.answer.slice(0, at), anchor, result.answer.slice(at + result.highlight.text.length));
-      } else {
-        reply.textContent = result.answer;
-      }
+      appendHighlightedText(resultElement.lastElementChild, result.answer, result.highlight);
       return;
     }
     let question = faqs.find((faq) => faq._id === result.faqId)?.question;
@@ -4213,6 +4294,17 @@ function chatHighlightLink(message, highlight) {
     return null;
   }
 }
+/** Puts the message in `element`, with the highlight as a link when valid. */
+function appendHighlightedText(element, message, highlight) {
+  const anchor = chatHighlightLink(message, highlight);
+  if (!anchor) {
+    element.textContent = message;
+    return;
+  }
+  const text = anchor.textContent;
+  const at = message.indexOf(text);
+  element.append(message.slice(0, at), anchor, message.slice(at + text.length));
+}
 function appendChatBubble(container, message, isUser = false, link = null, highlight = null) {
   const row = document.createElement("div");
   row.className = isUser ? "chat chat-end" : "chat chat-start";
@@ -4220,13 +4312,8 @@ function appendChatBubble(container, message, isUser = false, link = null, highl
   bubble.className = isUser
     ? "chat-bubble chat-bubble-primary text-sm whitespace-pre-line"
     : "chat-bubble bg-base-100 text-base-content text-sm whitespace-pre-line";
-  const anchor = isUser ? null : chatHighlightLink(message, highlight);
-  if (anchor) {
-    const at = message.indexOf(highlight.text);
-    bubble.append(message.slice(0, at), anchor, message.slice(at + highlight.text.length));
-  } else {
-    bubble.textContent = message;
-  }
+  if (isUser) bubble.textContent = message;
+  else appendHighlightedText(bubble, message, highlight);
   row.append(bubble);
   if (!isUser && link) {
     const safeLink =
