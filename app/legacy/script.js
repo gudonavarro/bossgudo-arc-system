@@ -3421,6 +3421,7 @@ let adminPackages = [],
   adminPackagesError = "",
   adminCustomPondPricing = null,
   pkgStatusFilter = "all",
+  pkgCategoryFilter = "all",
   packageFormPhoto = null;
 const PACKAGE_PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_PACKAGE_PHOTO_ORIGINAL = 8 * 1024 * 1024;
@@ -3482,6 +3483,7 @@ async function runPackageAction(action, successMessage) {
 function packageMatchesFilters(x) {
   if (pkgStatusFilter === "active" && !x.active) return false;
   if (pkgStatusFilter === "inactive" && x.active) return false;
+  if (pkgCategoryFilter !== "all" && x.category !== pkgCategoryFilter) return false;
   const q = pkgSearch.trim().toLowerCase();
   return !q || `${x.name} ${x.description} ${x.freebie} ${x.id}`.toLowerCase().includes(q);
 }
@@ -3490,7 +3492,7 @@ function pkgCardAdmin(x) {
   const code = safe(x.id);
   const featured = x.featured ? `<span class="pkg-badge badge badge-accent badge-sm gap-1">${icon("star", "size-3")}Featured</span>` : "";
   const status = inactive ? '<span class="badge badge-neutral badge-sm absolute top-3 right-3">Inactive</span>' : '<span class="badge badge-success badge-sm absolute top-3 right-3">Active</span>';
-  return `<article class="pkg-card ${inactive ? "is-hidden" : ""}"><div class="pkg-media h-40">${pkgImg(x)}${featured}${status}</div><div class="pkg-body p-4"><div class="flex items-start justify-between gap-2"><h3>${safe(x.name)}</h3><span class="badge badge-ghost badge-sm font-mono">${code}</span></div><p class="pkg-desc line-clamp-2">${safe(x.description)}</p>${pkgChips(safe(x.layers), safe(x.dimensions))}${inclusionList(x)}<div class="pkg-foot"><div class="price-big text-lg"><small>Package price</small>${money(x.price)}</div><div class="join"><button class="join-item btn btn-sm btn-square" onclick="movePackage('${code}','up')" aria-label="Move earlier" title="Move earlier">${icon("arrow-left")}</button><button class="join-item btn btn-sm btn-square" onclick="movePackage('${code}','down')" aria-label="Move later" title="Move later">${icon("arrow-right")}</button></div></div><div class="pkg-actions"><button class="btn btn-primary btn-sm" onclick="openPackageForm('${code}')">${icon("pencil")}Edit</button><button class="btn btn-sm" onclick="viewPackage('${code}')">Details</button><button class="btn btn-sm" onclick="togglePackage('${code}')">${inactive ? "Activate" : "Deactivate"}</button><button class="btn btn-sm" onclick="duplicatePackage('${code}')">${icon("copy")}Duplicate</button></div></div></article>`;
+  return `<article class="pkg-card ${inactive ? "is-hidden" : ""}"><div class="pkg-media h-40">${pkgImg(x)}${featured}${status}</div><div class="pkg-body p-4"><div class="flex items-start justify-between gap-2"><h3>${safe(x.name)}</h3><span class="badge badge-ghost badge-sm font-mono">${code}</span></div><p class="text-xs font-medium text-primary">${safe(x.category)}</p><p class="pkg-desc line-clamp-2">${safe(x.description)}</p>${pkgChips(safe(x.layers), safe(x.dimensions))}${inclusionList(x)}<div class="pkg-foot"><div class="price-big text-lg"><small>Package price</small>${money(x.price)}</div><div class="join"><button class="join-item btn btn-sm btn-square" onclick="movePackage('${code}','up')" aria-label="Move earlier" title="Move earlier">${icon("arrow-left")}</button><button class="join-item btn btn-sm btn-square" onclick="movePackage('${code}','down')" aria-label="Move later" title="Move later">${icon("arrow-right")}</button></div></div><div class="pkg-actions"><button class="btn btn-primary btn-sm" onclick="openPackageForm('${code}')">${icon("pencil")}Edit</button><button class="btn btn-sm" onclick="viewPackage('${code}')">Details</button><button class="btn btn-sm" onclick="togglePackage('${code}')">${inactive ? "Activate" : "Deactivate"}</button><button class="btn btn-sm" onclick="duplicatePackage('${code}')">${icon("copy")}Duplicate</button></div></div></article>`;
 }
 function catalogGridMarkup() {
   if (!adminPackages.length) return `<div class="empty col-span-full">${icon("package", "size-8 mx-auto mb-2 text-base-content/40")}No packages yet. Add your first package.</div>`;
@@ -3520,7 +3522,7 @@ function adminCatalog() {
     statCard("Inactive", adminPackages.length - act.length, "eye-off", { tone: "info" }),
     statCard("Average active price", money(r2(avg)), "tag", { money: true }),
   ].join("");
-  return `<div class="grid gap-4 sm:grid-cols-3">${stats}</div>${customPondPricingPanel()}<section class="admin-card mt-6"><div class="admin-card-head"><div><h2 class="admin-card-title">Packages (${adminPackages.length})</h2><p class="muted text-xs">Add, edit, activate, deactivate, duplicate and reorder pond packages. Active packages appear on the Shop page and in the booking selector.</p></div><button class="btn btn-primary btn-sm" onclick="openPackageForm()">${icon("plus")}Add package</button></div><div class="admin-toolbar">${searchField("Search packages…", pkgSearch, "pkgSearch=this.value;refreshCatalogGrid()", "Search packages")}<div role="tablist" class="tabs tabs-box tabs-sm" aria-label="Filter packages">${filters}</div></div><div id="pkgHost" class="pkg-grid p-4 sm:p-5">${catalogGridMarkup()}</div></section>`;
+  return `<div class="grid gap-4 sm:grid-cols-3">${stats}</div>${customPondPricingPanel()}<section class="admin-card mt-6"><div class="admin-card-head"><div><h2 class="admin-card-title">Packages (${adminPackages.length})</h2><p class="muted text-xs">Add, edit, activate, deactivate, duplicate and reorder pond packages. Active packages appear on the Shop page and in the booking selector.</p></div><button class="btn btn-primary btn-sm" onclick="openPackageForm()">${icon("plus")}Add package</button></div><div class="admin-toolbar">${searchField("Search packages…", pkgSearch, "pkgSearch=this.value;refreshCatalogGrid()", "Search packages")}<div class="flex flex-wrap items-center gap-2"><div role="tablist" class="tabs tabs-box tabs-sm" aria-label="Filter packages">${filters}</div><select class="select select-sm w-auto" aria-label="Filter packages by category" onchange="pkgCategoryFilter=this.value;refreshCatalogGrid()">${[["all", "All categories"], ...PACKAGE_CATEGORY_INFO.map(([category]) => [category, category])].map(([value, label]) => `<option value="${safe(value)}" ${pkgCategoryFilter === value ? "selected" : ""}>${safe(label)}</option>`).join("")}</select></div></div><div id="pkgHost" class="pkg-grid p-4 sm:p-5">${catalogGridMarkup()}</div></section>`;
 }
 function refreshCatalogGrid() {
   const host = document.getElementById("pkgHost");
@@ -3531,7 +3533,7 @@ function viewPackage(code) {
   if (!x) return;
   const line = (label, value) => `<div class="summary-line"><span>${label}</span><strong>${value}</strong></div>`;
   const inclusions = x.inclusions.map((item) => `<li class="flex items-start gap-2">${icon("gift", "size-4 text-accent")}<span>${safe(cleanInclusion(item))}</span></li>`).join("");
-  const body = `<div class="overflow-hidden rounded-box">${packagePhoto(x)}</div><div class="my-3 flex flex-wrap gap-1.5"><span class="badge badge-soft ${x.active ? "badge-success" : "badge-neutral"}">${safe(x.status)}</span>${x.featured ? '<span class="badge badge-soft badge-warning">Featured</span>' : ""}</div>${line("Code", safe(x.id))}${line("Price", money(x.price))}${line("Layers", safe(x.layers))}${line("Dimensions", safe(x.dimensions))}<p class="mt-3 text-sm">${safe(x.description)}</p><h4 class="modal-section">Inclusions</h4><ul class="space-y-1 text-sm">${inclusions}</ul><h4 class="modal-section">History</h4>${line("Created", safe(serverTime(x.createdAt)) + optionalText(" · ", x.createdBy, safe))}${line("Last updated", safe(serverTime(x.updatedAt)) + optionalText(" · ", x.updatedBy, safe))}`;
+  const body = `<div class="overflow-hidden rounded-box">${packagePhoto(x)}</div><div class="my-3 flex flex-wrap gap-1.5"><span class="badge badge-soft ${x.active ? "badge-success" : "badge-neutral"}">${safe(x.status)}</span>${x.featured ? '<span class="badge badge-soft badge-warning">Featured</span>' : ""}</div>${line("Category", safe(x.category))}${line("Code", safe(x.id))}${line("Price", money(x.price))}${line("Layers", safe(x.layers))}${line("Dimensions", safe(x.dimensions))}<p class="mt-3 text-sm">${safe(x.description)}</p><h4 class="modal-section">Inclusions</h4><ul class="space-y-1 text-sm">${inclusions}</ul><h4 class="modal-section">History</h4>${line("Created", safe(serverTime(x.createdAt)) + optionalText(" · ", x.createdBy, safe))}${line("Last updated", safe(serverTime(x.updatedAt)) + optionalText(" · ", x.updatedBy, safe))}`;
   openModal("Package details", safe(x.name), body, `<button class="btn" onclick="closeModal()">Close</button><button class="btn btn-primary" onclick="openPackageForm('${safe(x.id)}')">${icon("pencil")}Edit</button>`, true);
 }
 function releasePackageFormPhoto() {
@@ -3562,7 +3564,13 @@ function openPackageForm(code) {
   const statusField = x
     ? `<p class="muted mt-3 text-sm">Status: <strong>${safe(x.status)}</strong> — use Activate / Deactivate on the package card to change it.</p>`
     : '<label class="check-row"><input class="checkbox checkbox-primary checkbox-sm mt-0.5" type="checkbox" id="m_pact" checked><span>Active (available to customers)</span></label>';
-  const body = `<div class="field-grid">${fld("m_pname", "Package name", x?.name, "text", 'maxlength="70"')}${fld("m_pprice", "Package price (₱)", x?.price ?? "", "number", 'min="0.01" step="0.01"')}${fld("m_players", "Included layers", x?.layers, "text", 'maxlength="40" placeholder="e.g. 2 layers"')}${fld("m_pdim", "Standard dimensions", x?.dimensions, "text", 'maxlength="40" placeholder="e.g. 2 m × 3 m"')}</div><div class="field"><label for="m_pincl">Inclusions (one per line, up to 10)</label><textarea class="textarea w-full" id="m_pincl" maxlength="1300" placeholder="e.g. Free starter water-test kit">${inclusions}</textarea></div><div class="field"><label for="m_pdesc">Description</label><textarea class="textarea w-full" id="m_pdesc" maxlength="500">${safe(x?.description || "")}</textarea></div><div class="field"><span class="field-label">Package photo</span><p class="muted text-xs">JPG, PNG or WEBP, up to 8 MB. Large photos are resized to 1,200 px.</p><div id="m_pphotoHost">${packagePhotoPreview(x)}</div></div><label class="check-row"><input class="checkbox checkbox-primary checkbox-sm mt-0.5" type="checkbox" id="m_pfeat" ${x?.featured ? "checked" : ""}><span>Feature this package (shows a “Most popular” badge)</span></label>${statusField}${FORM_ERROR_MARKUP}`;
+  const categoryField = sel(
+    "m_pcat",
+    "Category",
+    PACKAGE_CATEGORY_INFO.map(([category]) => category),
+    x?.category || PACKAGE_CATEGORY_INFO[0][0],
+  );
+  const body = `${categoryField}<div class="field-grid">${fld("m_pname", "Package name", x?.name, "text", 'maxlength="70"')}${fld("m_pprice", "Package price (₱)", x?.price ?? "", "number", 'min="0.01" step="0.01"')}${fld("m_players", "Included layers", x?.layers, "text", 'maxlength="40" placeholder="e.g. 2 layers"')}${fld("m_pdim", "Standard dimensions", x?.dimensions, "text", 'maxlength="40" placeholder="e.g. 2 m × 3 m"')}</div><div class="field"><label for="m_pincl">Inclusions (one per line, up to 10)</label><textarea class="textarea w-full" id="m_pincl" maxlength="1300" placeholder="e.g. Free starter water-test kit">${inclusions}</textarea></div><div class="field"><label for="m_pdesc">Description</label><textarea class="textarea w-full" id="m_pdesc" maxlength="500">${safe(x?.description || "")}</textarea></div><div class="field"><span class="field-label">Package photo</span><p class="muted text-xs">JPG, PNG or WEBP, up to 8 MB. Large photos are resized to 1,200 px.</p><div id="m_pphotoHost">${packagePhotoPreview(x)}</div></div><label class="check-row"><input class="checkbox checkbox-primary checkbox-sm mt-0.5" type="checkbox" id="m_pfeat" ${x?.featured ? "checked" : ""}><span>Feature this package (shows a “Most popular” badge)</span></label>${statusField}${FORM_ERROR_MARKUP}`;
   openModal(
     x ? "Edit package" : "Add package",
     x ? safe(x.name) : "",
@@ -3646,6 +3654,7 @@ function readPackageForm(isNew) {
     description: V("m_pdesc"),
     inclusions: (document.getElementById("m_pincl")?.value || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
     featured: Boolean(document.getElementById("m_pfeat")?.checked),
+    category: V("m_pcat") || PACKAGE_CATEGORY_INFO[0][0],
   };
   if (isNew) values.status = document.getElementById("m_pact")?.checked ? "Active" : "Inactive";
   if (!values.name || !values.layers || !values.dimensions || !values.description) {
