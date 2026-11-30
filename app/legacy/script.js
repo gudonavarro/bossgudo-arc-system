@@ -396,9 +396,38 @@ function toCatalogPackage(server) {
     inclusions: server.inclusions || [],
     freebie: (server.inclusions || []).map(cleanInclusion).join(" · "),
     featured: Boolean(server.featured),
+    category: server.category || PACKAGE_CATEGORY_INFO[0][0],
     image: server.imageUrl || null,
     active: true,
   };
+}
+/* Package categories, in the order they appear. Shown as sections in the
+   Shop and the booking package step; a category with no active packages is
+   left out, so a new category appears once its first package is added. */
+const PACKAGE_CATEGORY_INFO = [
+  ["PVC Setup", "Pond setups built on a PVC frame."],
+  ["Slotted Angle Bar Setup", "Pond setups built on a slotted angle bar frame."],
+];
+function packageCategorySlug(category) {
+  return category.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-");
+}
+/**
+ * One section per category that has packages, each with a heading, a short
+ * description and its cards. `small` uses smaller headings (booking wizard).
+ */
+function packageCategorySections(packages, renderCard, { small = false, idPrefix = "cat" } = {}) {
+  const headingClass = small ? "text-lg font-semibold" : "section-title text-2xl";
+  return PACKAGE_CATEGORY_INFO.map(([category, description]) => {
+    const items = packages.filter((item) => item.category === category);
+    if (!items.length) return "";
+    const id = `${idPrefix}-${packageCategorySlug(category)}`;
+    return `<section class="mt-8 first:mt-0" aria-labelledby="${id}"><h2 id="${id}" class="${headingClass}">${safe(category)}</h2><p class="muted mt-1 text-sm">${safe(description)}</p><div class="pkg-grid mt-4">${items.map(renderCard).join("")}</div></section>`;
+  }).join("");
+}
+/** The Custom Pond Design option, in its own section after the categories. */
+function customPondSection(card, { small = false, idPrefix = "cat" } = {}) {
+  const headingClass = small ? "text-lg font-semibold" : "section-title text-2xl";
+  return `<section class="mt-8 first:mt-0" aria-labelledby="${idPrefix}-custom"><h2 id="${idPrefix}-custom" class="${headingClass}">Custom Pond Design</h2><p class="muted mt-1 text-sm">Set your own layers, size and filtration.</p><div class="pkg-grid mt-4">${card}</div></section>`;
 }
 async function loadServicePackages() {
   if (packageCatalogState === "loading") return;
@@ -1864,7 +1893,9 @@ function shop() {
     !status && !act.length
       ? `<div class="notice mt-5">No predefined packages are available right now. You can still book a Custom Pond Design.</div>`
       : "";
-  const cards = status ? "" : act.map(pkgCardPublic).join("") + pkgCardCustom();
+  const cards = status
+    ? ""
+    : packageCategorySections(act, pkgCardPublic) + customPondSection(pkgCardCustom());
   const pricing = [
     ["ruler", "Custom pond price", `Width × length × ${money(pondRatePerSqmPerLayer)} per m² per layer, plus ${money(filtrationEstimate)} if filtration is selected.`],
     ["smartphone", "50% down payment", "You pay 50% when you book. Your booking is confirmed when you submit it, and the owner verifies the payment."],
@@ -1873,7 +1904,7 @@ function shop() {
   const pricingMarkup = pricing
     .map(([name, title, text]) => `<div class="flex gap-3"><span class="icon-chip shrink-0">${icon(name, "size-5")}</span><div><h3 class="font-semibold">${title}</h3><p class="muted mt-1 text-sm leading-relaxed">${text}</p></div></div>`)
     .join("");
-  return `${pageHead(["Home", "Shop"], "Shop", "Browse the owner’s predefined pond packages, each with one included freebie. Choose one option per booking, or design your own pond.")}${status}${empty}<div class="pkg-grid">${cards}</div><section class="panel mt-8" aria-labelledby="pricingTitle"><h2 id="pricingTitle" class="section-title text-2xl">How pricing works</h2><div class="mt-5 grid gap-6 md:grid-cols-3">${pricingMarkup}</div></section>`;
+  return `${pageHead(["Home", "Shop"], "Shop", "Browse the owner’s predefined pond packages, each with one included freebie. Choose one option per booking, or design your own pond.")}${status}${empty}<div>${cards}</div><section class="panel mt-8" aria-labelledby="pricingTitle"><h2 id="pricingTitle" class="section-title text-2xl">How pricing works</h2><div class="mt-5 grid gap-6 md:grid-cols-3">${pricingMarkup}</div></section>`;
 }
 
 function pkgCardSelect(x, custom) {
@@ -1908,14 +1939,15 @@ function packageStep() {
     return `<h2 class="step-title">Choose one service option</h2>${status}<div class="wizard-actions"><button class="btn" onclick="changeBookingType()">${icon("arrow-left")}Back</button></div>`;
   }
   const predefined = selectedPondPackage();
-  const packageCards = activePackages()
-    .map((item) => pkgCardSelect(item, false))
-    .join("") + pkgCardSelect(null, true);
+  const sectionOptions = { small: true, idPrefix: "step-cat" };
+  const packageCards =
+    packageCategorySections(activePackages(), (item) => pkgCardSelect(item, false), sectionOptions) +
+    customPondSection(pkgCardSelect(null, true), sectionOptions);
   let pondOptions = "";
   if (isCustomPond()) pondOptions = customPondPanel();
   else if (predefined) pondOptions = predefinedPondPanel(predefined);
   const notes = safe(extraNotes || window.bookingDraft?.notes || "");
-  return `<h2 class="step-title">Choose one service option</h2><p class="muted">Select one predefined package (each includes a freebie), or choose Custom Pond Design to set your own layers and dimensions.</p><div class="pkg-grid mt-5">${packageCards}</div>${pondOptions}<div class="field mt-6"><label for="notes">Notes for the owner (optional)</label><textarea class="textarea w-full" id="notes" placeholder="Share any other requirements..." oninput="extraNotes=this.value">${notes}</textarea></div><div class="wizard-actions"><button class="btn" onclick="changeBookingType()">${icon("arrow-left")}Back</button><button class="btn btn-primary" onclick="continueToSchedule()">Continue to Date${icon("arrow-right")}</button></div>`;
+  return `<h2 class="step-title">Choose one service option</h2><p class="muted">Select one predefined package (each includes a freebie), or choose Custom Pond Design to set your own layers and dimensions.</p><div class="mt-5">${packageCards}</div>${pondOptions}<div class="field mt-6"><label for="notes">Notes for the owner (optional)</label><textarea class="textarea w-full" id="notes" placeholder="Share any other requirements..." oninput="extraNotes=this.value">${notes}</textarea></div><div class="wizard-actions"><button class="btn" onclick="changeBookingType()">${icon("arrow-left")}Back</button><button class="btn btn-primary" onclick="continueToSchedule()">Continue to Date${icon("arrow-right")}</button></div>`;
 }
 function customPondPanel() {
   const layerOptions = ["1 layer", "2 layers", "3 layers"].map((layer) => {
