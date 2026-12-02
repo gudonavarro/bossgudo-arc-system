@@ -17,6 +17,12 @@ export default defineNuxtConfig({
     strict: true,
     typeCheck: false,
   },
+  nitro: {
+    // Ships gzip and Brotli copies of the built JS, CSS and other static
+    // files, so the Node server sends them compressed. (Vercel compresses on
+    // its own as well; this keeps other hosts and local runs just as fast.)
+    compressPublicAssets: true,
+  },
   runtimeConfig: {
     mongodbUri: process.env.MONGODB_URI || "",
     mongodbDatabase:
