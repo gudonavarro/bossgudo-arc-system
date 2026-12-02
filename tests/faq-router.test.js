@@ -442,16 +442,40 @@ test("deletes existing FAQs and handles invalid or missing IDs", async () => {
     .expect({ error: "FAQ not found." });
 });
 
-test("FAQ links must be a page on this website", () => {
+test("FAQ links may be a page on this website or a secure outside address", () => {
   assert.deepEqual(validateLink({ label: " View Setups ", href: " /shop " }).value, { label: "View Setups", href: "/shop" });
+  assert.deepEqual(
+    validateLink({ label: "Facebook", href: "https://www.facebook.com/profile.php?id=61575088857931" }).value,
+    { label: "Facebook", href: "https://www.facebook.com/profile.php?id=61575088857931" },
+  );
+  assert.equal(validateLink({ label: "Maps", href: "HTTPS://Maps.Google.com/?q=farm" }).value.href, "https://maps.google.com/?q=farm", "outside addresses are normalized");
   assert.deepEqual(validateLink(null).value, null);
-  for (const href of ["//evil.example", "https://evil.example", "javascript:alert(1)", "shop", "/a b", "/a\b", "/a\bb", "/a\u007f", ""]) {
+  for (const href of [
+    "//evil.example",
+    "http://example.com",
+    "javascript:alert(1)",
+    "data:text/html,hi",
+    "mailto:owner@example.com",
+    "https://user:pass@example.com",
+    "https://",
+    "https://exa mple.com",
+    "shop",
+    "/a b",
+    "/a\\b",
+    "/a\bb",
+    "/a\u007f",
+    "",
+  ]) {
     assert.ok(validateLink({ label: "Go", href }).error, JSON.stringify(href));
   }
   assert.ok(validateLink({ label: "", href: "/shop" }).error);
   assert.ok(validateLink({ label: "x".repeat(81), href: "/shop" }).error);
+  assert.ok(validateLink({ label: "Go", href: `https://example.com/${"a".repeat(500)}` }).error, "at most 500 characters");
   assert.ok(validateLink("/shop").error);
-  assert.ok(validateFaqInput({ question: "Q", answer: "A", keywords: ["k"], link: { label: "Go", href: "https://x.example" } }).error);
+  assert.equal(
+    validateFaqInput({ question: "Q", answer: "A", keywords: ["k"], link: { label: "Go", href: "https://x.example" } }).value.link.href,
+    "https://x.example/",
+  );
   assert.deepEqual(
     validateFaqInput({ link: null }, { partial: true }).value,
     { link: null },

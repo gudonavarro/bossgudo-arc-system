@@ -3978,7 +3978,7 @@ function openFaqForm(id) {
   openModal(
     faq ? "Edit FAQ" : "Add FAQ",
     "",
-    `${fld("m_fq", "Question", faq?.question, "text", 'maxlength="300"')}<div class="field"><label for="m_fa">Answer shown to the customer</label><textarea class="textarea w-full resize-y" id="m_fa" rows="5" maxlength="5000">${safe(faq?.answer || "")}</textarea></div><div class="field"><label for="m_fk">Keywords</label><input class="input w-full" id="m_fk" type="text" value="${safe(keywords)}" maxlength="1000" placeholder="e.g. crayfish, craylings" aria-describedby="m_fk_hint"><p class="muted mt-1.5 text-xs" id="m_fk_hint">Separate keywords with commas. The assistant matches customer questions against these.</p></div><fieldset class="mt-5 rounded-box border border-base-300 p-4"><legend class="px-1 text-sm font-medium">Link (optional)</legend><div class="field-grid">${fld("m_flabel", "Button text", faq?.link?.label, "text", 'maxlength="80" placeholder="e.g. View Setups"')}${fld("m_fhref", "Page", faq?.link?.href, "text", 'maxlength="500" placeholder="e.g. /shop"')}</div><p class="muted mt-2 text-xs">Shown as a button under the answer. Use a page on this website, starting with /. Leave both empty for no link.</p></fieldset><label class="check-row mt-4"><input class="checkbox checkbox-primary checkbox-sm mt-0.5" type="checkbox" id="m_factive" ${!faq || faq.active === true ? "checked" : ""}><span>Active: the assistant can use this answer</span></label>`,
+    `${fld("m_fq", "Question", faq?.question, "text", 'maxlength="300"')}<div class="field"><label for="m_fa">Answer shown to the customer</label><textarea class="textarea w-full resize-y" id="m_fa" rows="5" maxlength="5000">${safe(faq?.answer || "")}</textarea></div><div class="field"><label for="m_fk">Keywords</label><input class="input w-full" id="m_fk" type="text" value="${safe(keywords)}" maxlength="1000" placeholder="e.g. crayfish, craylings" aria-describedby="m_fk_hint"><p class="muted mt-1.5 text-xs" id="m_fk_hint">Separate keywords with commas. The assistant matches customer questions against these.</p></div><fieldset class="mt-5 rounded-box border border-base-300 p-4"><legend class="px-1 text-sm font-medium">Link (optional)</legend><div class="field-grid">${fld("m_flabel", "Button text", faq?.link?.label, "text", 'maxlength="80" placeholder="e.g. View Setups"')}${fld("m_fhref", "Link address", faq?.link?.href, "text", 'maxlength="500" placeholder="e.g. /shop or https://www.facebook.com/..."')}</div><p class="muted mt-2 text-xs">Shown as a button under the answer. Use a page on this website, starting with / (such as /shop), or an outside address starting with https:// (it opens in a new tab). Leave both empty for no link.</p></fieldset><label class="check-row mt-4"><input class="checkbox checkbox-primary checkbox-sm mt-0.5" type="checkbox" id="m_factive" ${!faq || faq.active === true ? "checked" : ""}><span>Active: the assistant can use this answer</span></label>`,
     `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="faqSaveButton" onclick="saveFaq('${faq ? safe(faq._id) : ""}')">${faq ? "Save FAQ" : "Add FAQ"}</button>`,
     true,
   );
@@ -4003,8 +4003,8 @@ async function saveFaq(id) {
     toast("Fill in both the link button text and the link page, or leave both empty.");
     return;
   }
-  if (linkHref && (!linkHref.startsWith("/") || linkHref.startsWith("//"))) {
-    toast("The link page must be a page on this website, such as /shop.");
+  if (linkHref && !chatLinkTarget(linkHref)) {
+    toast("The link must be a page on this website, such as /shop, or an address starting with https://.");
     return;
   }
   const payload = { question, keywords, answer, active };
@@ -4316,27 +4316,45 @@ function appendChatBubble(container, message, isUser = false, link = null, highl
   else appendHighlightedText(bubble, message, highlight);
   row.append(bubble);
   if (!isUser && link) {
-    const safeLink =
-      typeof link.label === "string" &&
-      Boolean(link.label.trim()) &&
-      typeof link.href === "string" &&
-      link.href.startsWith("/") &&
-      !link.href.startsWith("//") &&
-      !link.href.includes("\\") &&
-      !/[\u0000-\u0020]/.test(link.href) &&
-      new URL(link.href, window.location.origin).origin ===
-        window.location.origin;
-    if (safeLink) {
-      const linkElement = document.createElement("a");
-      linkElement.className = "chat-link btn btn-primary btn-xs mt-2";
-      linkElement.href = link.href;
-      linkElement.textContent = link.label;
-      bubble.append(document.createElement("br"), linkElement);
-    } else {
-      console.error("ARC Assistant returned an invalid link.");
-    }
+    const linkElement = chatLinkButton(link);
+    if (linkElement) bubble.append(document.createElement("br"), linkElement);
+    else console.error("ARC Assistant returned an invalid link.");
   }
   container.append(row);
+}
+/**
+ * Where an FAQ link button may point: a page on this site (opens here) or
+ * a secure outside address (opens in a new tab). Anything else is refused.
+ */
+function chatLinkTarget(href) {
+  if (typeof href !== "string" || href.includes("\\") || /[\u0000-\u0020\u007f]/.test(href)) return null;
+  try {
+    if (href.startsWith("/") && !href.startsWith("//")) {
+      const url = new URL(href, window.location.origin);
+      return url.origin === window.location.origin ? { href, external: false } : null;
+    }
+    const url = new URL(href);
+    if (url.protocol !== "https:" || !url.hostname || url.username || url.password) return null;
+    return { href: url.href, external: true };
+  } catch {
+    return null;
+  }
+}
+function chatLinkButton(link) {
+  if (typeof link.label !== "string" || !link.label.trim()) return null;
+  const target = chatLinkTarget(link.href);
+  if (!target) return null;
+  const anchor = document.createElement("a");
+  anchor.className = "chat-link btn btn-primary btn-xs mt-2";
+  anchor.href = target.href;
+  anchor.textContent = link.label;
+  if (target.external) {
+    anchor.target = "_blank";
+    anchor.rel = "noopener noreferrer";
+    anchor.insertAdjacentHTML("beforeend", icon("external-link", "size-3"));
+    anchor.setAttribute("aria-label", `${link.label} (opens in a new tab)`);
+  }
+  return anchor;
 }
 if (chatForm) {
   chatForm.onsubmit = async (e) => {
