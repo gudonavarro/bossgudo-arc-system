@@ -1498,10 +1498,10 @@ function about() {
     .join("");
   const overview = `<section class="grid overflow-hidden rounded-box border border-base-300 bg-base-100 lg:grid-cols-2" aria-labelledby="about-overview-title"><img src="/images/redclaw-crayfish.jpg" alt="An Australian Red Claw crayfish showing the red patch on its claw" class="h-60 w-full object-cover object-[90%_center] sm:h-72 lg:h-full" width="1280" height="750"><div class="p-6 sm:p-10"><p class="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">${icon("map-pin")}General Trias, Cavite</p><p class="eyebrow mt-5">Overview</p><h2 id="about-overview-title" class="section-title mt-1">Australian Redclaw Crayfish Farming Initiative</h2><p class="mt-4 leading-relaxed text-base-content/75">The Australian Redclaw Crayfish (ARC) (<em>Cherax quadricarinatus</em>) farming initiative represents a high-potential aquaculture enterprise in the Philippines focused on sustainable seedstock production, hatchery management, and commercial grow-out operations.</p><p class="mt-3 leading-relaxed text-base-content/75">Based in General Trias, Cavite, BOSSGUDO A.R.C. AQUA FARM addresses the growing domestic and international demand for premium, high-protein freshwater crustaceans.</p><ul class="mt-6 grid gap-3 border-t border-base-300 pt-6 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3" aria-label="Focus areas">${focusMarkup}</ul><div class="mt-7 flex flex-wrap gap-3"><button class="btn btn-primary" onclick="startBooking()">${icon("calendar-plus")}Book Now</button><button class="btn" onclick="setPage('shop')">${icon("store")}View packages</button></div></div></section>`;
   const objectivesSection = `<section class="mt-14 sm:mt-16" aria-labelledby="about-objectives-title">${aboutHeading("about-objectives-title", "Core objectives & vision", "What the initiative works toward")}<div class="mt-6 grid gap-4 md:grid-cols-3">${objectiveMarkup}</div></section>`;
-  const originSection = `<section class="mt-14 sm:mt-16" aria-labelledby="about-origin-title">${aboutHeading("about-origin-title", "Crayfish origin", "Where our crayfish come from", "The documented origin and development of the farm’s Australian Redclaw Crayfish stock.")}${aboutPhoto({ src: "/images/bossgudo-arc-about-origin.png", alt: "Crayfish origin chart linking partner crayfish farms with dated stock records, including trios, a quadro and kilo orders", width: 1868, height: 914, title: "Crayfish origin", className: "mt-6" })}</section>`;
+  const originSection = `<section class="mt-14 sm:mt-16" aria-labelledby="about-origin-title">${aboutHeading("about-origin-title", "Crayfish origin", "Where our crayfish come from", "The documented origin and development of the farm’s Australian Redclaw Crayfish stock.")}${aboutPhoto({ src: "/images/bossgudo-arc-about-origin.webp", alt: "Crayfish origin chart linking partner crayfish farms with dated stock records, including trios, a quadro and kilo orders", width: 1868, height: 914, title: "Crayfish origin", className: "mt-6" })}</section>`;
   const seminarPhotos = [
     aboutPhoto({
-      src: "/images/bossgudo-arc-about-seminar-1.png",
+      src: "/images/bossgudo-arc-about-seminar-1.webp",
       alt: "Screenshots of 2025 webinar sessions showing participants on video calls",
       width: 1907,
       height: 1063,
@@ -1510,7 +1510,7 @@ function about() {
       caption: aboutCaption("2025 webinar sessions", "Online webinar sessions held throughout 2025.", [["calendar-days", "2025"], ["users", "Online"]]),
     }),
     aboutPhoto({
-      src: "/images/bossgudo-arc-about-seminar-2.png",
+      src: "/images/bossgudo-arc-about-seminar-2.webp",
       alt: "ARC Breeding Quick Guide (BFAR Guidelines) webinar with participants on a video call",
       width: 1826,
       height: 1067,
@@ -1522,7 +1522,7 @@ function about() {
   const seminarSection = `<section class="mt-14 sm:mt-16" aria-labelledby="about-seminars-title">${aboutHeading("about-seminars-title", "Seminars", "Webinars and educational activities", "Webinar participation and educational sessions on Australian Redclaw Crayfish.")}<div class="mt-6 grid gap-6 lg:grid-cols-2">${seminarPhotos}</div></section>`;
   const communityPhotos = [
     aboutPhoto({
-      src: "/images/bossgudo-arc-community-service-1.png",
+      src: "/images/bossgudo-arc-community-service-1.webp",
       alt: "Community service session at Barangay 14, Caloocan, with a talk about ARC and attendees seated in the hall",
       width: 1896,
       height: 1058,
@@ -1531,7 +1531,7 @@ function about() {
       caption: aboutCaption("Caloocan", "", [["calendar-days", "January 10, 2026"]]),
     }),
     aboutPhoto({
-      src: "/images/bossgudo-arc-community-service-2.png",
+      src: "/images/bossgudo-arc-community-service-2.webp",
       alt: "Community service session in Cavite City with a live crayfish demonstration, group photos and a certificate of appreciation",
       width: 1907,
       height: 1061,
@@ -1548,7 +1548,7 @@ function about() {
   ]
     .map(([name, label, value]) => `<li class="flex gap-3">${icon(name, "size-5 mt-0.5 shrink-0 text-primary")}<div><p class="text-xs text-base-content/65">${label}</p><p class="font-medium">${value}</p></div></li>`)
     .join("");
-  const organizationSection = `<section class="mt-14 sm:mt-16" aria-labelledby="about-organization-title">${aboutHeading("about-organization-title", "Organization – Member", "Crayfish Organization of the Philippines")}<div class="mt-6 grid items-start gap-6 lg:grid-cols-3">${aboutPhoto({ src: "/images/bossgudo-arc-organization-member.png", alt: "Members gathered at the Crayfish Organization of the Philippines, Inc. (COPI) Region 3 General Assembly", width: 1906, height: 1057, title: "COPI – Region 3 General Assembly · February 26, 2026", className: "lg:col-span-2" })}<div class="tile sm:p-7"><span class="icon-chip">${icon("badge-check", "size-5")}</span><h3 class="mt-4 text-lg">Organization member</h3><p class="muted mt-2 text-sm leading-relaxed">BOSSGUDO A.R.C. AQUA FARM is a member of the Crayfish Organization of the Philippines, Inc. (COPI).</p><ul class="mt-5 space-y-4 border-t border-base-300 pt-5">${assemblyDetails}</ul></div></div></section>`;
+  const organizationSection = `<section class="mt-14 sm:mt-16" aria-labelledby="about-organization-title">${aboutHeading("about-organization-title", "Organization – Member", "Crayfish Organization of the Philippines")}<div class="mt-6 grid items-start gap-6 lg:grid-cols-3">${aboutPhoto({ src: "/images/bossgudo-arc-organization-member.webp", alt: "Members gathered at the Crayfish Organization of the Philippines, Inc. (COPI) Region 3 General Assembly", width: 1906, height: 1057, title: "COPI – Region 3 General Assembly · February 26, 2026", className: "lg:col-span-2" })}<div class="tile sm:p-7"><span class="icon-chip">${icon("badge-check", "size-5")}</span><h3 class="mt-4 text-lg">Organization member</h3><p class="muted mt-2 text-sm leading-relaxed">BOSSGUDO A.R.C. AQUA FARM is a member of the Crayfish Organization of the Philippines, Inc. (COPI).</p><ul class="mt-5 space-y-4 border-t border-base-300 pt-5">${assemblyDetails}</ul></div></div></section>`;
   return `${pageHead(["Home", "About"], "About BOSSGUDO A.R.C. AQUA FARM", "Australian Redclaw Crayfish farming in General Trias, Cavite, Philippines.")}${overview}${objectivesSection}${originSection}${seminarSection}${communitySection}${organizationSection}<h2 class="section-title mt-14 sm:mt-16">What the farm offers</h2><div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">${offerMarkup}</div><div class="mt-14 flex sm:mt-16 flex-wrap items-end justify-between gap-4"><div><h2 class="section-title">What you can ask about</h2><p class="muted mt-2">Use the assistant for predefined FAQs or contact the owner for special requests.</p></div><button class="btn btn-outline btn-primary" onclick="document.getElementById('chatLaunch')?.click()">${icon("message-circle")}Ask the ARC Assistant</button></div><div class="mt-5 grid gap-4 md:grid-cols-3">${askMarkup}</div>`;
 }
 /* Receipt preview for admins. The file is fetched from the admin-protected
