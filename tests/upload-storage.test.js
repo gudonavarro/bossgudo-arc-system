@@ -94,7 +94,12 @@ test("normalizeReceiptFileName decodes safe names and replaces unsafe ones", () 
 });
 
 test("imageDimensions reads PNG, JPEG and WEBP headers", () => {
-  assert.deepEqual(imageDimensions(logoPng, "image/png"), { width: 500, height: 500 });
+  // Real site files: the logo (resized to 256 px) and an About page WebP photo.
+  assert.deepEqual(imageDimensions(logoPng, "image/png"), { width: 256, height: 256 });
+  assert.deepEqual(
+    imageDimensions(readFileSync(path.join(__dirname, "../public/images/bossgudo-arc-about-origin.webp")), "image/webp"),
+    { width: 1868, height: 914 },
+  );
   assert.deepEqual(imageDimensions(png(640, 480), "image/png"), { width: 640, height: 480 });
   assert.equal(imageDimensions(png(1, 1).subarray(0, 20), "image/png"), null);
   assert.deepEqual(imageDimensions(jpeg(800, 600), "image/jpeg"), { width: 800, height: 600 });

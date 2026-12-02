@@ -5,6 +5,20 @@ export interface MongoRuntimeConfig {
   mongodbDatabase?: string;
 }
 
+/**
+ * Connection settings for serverless hosting (Vercel):
+ * - serverSelectionTimeoutMS: give up after 8 s when the database cannot be
+ *   reached, so the API answers with its "temporarily unavailable" message
+ *   instead of the request timing out on the host (the driver default is 30 s).
+ * - maxPoolSize: each server instance keeps at most 10 connections. Vercel
+ *   runs many instances at once, and the driver default of 100 each could use
+ *   up the database's connection limit.
+ */
+export const MONGO_CLIENT_OPTIONS = Object.freeze({
+  serverSelectionTimeoutMS: 8_000,
+  maxPoolSize: 10,
+});
+
 let client: MongoClient | undefined;
 let connection: Promise<Db> | undefined;
 let connectionUri: string | undefined;
@@ -27,7 +41,7 @@ export async function connectMongo({
 
   connectionUri = mongodbUri;
   databaseName = mongodbDatabase;
-  const mongoClient = new MongoClient(mongodbUri);
+  const mongoClient = new MongoClient(mongodbUri, { ...MONGO_CLIENT_OPTIONS });
   client = mongoClient;
   connection = (async () => {
     try {

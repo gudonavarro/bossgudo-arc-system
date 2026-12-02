@@ -197,7 +197,7 @@ const faqs = [
 
         <figure class="relative">
           <img
-            src="/images/redclaw-crayfish.jpg"
+            src="/images/redclaw-crayfish.webp"
             alt="An Australian Red Claw crayfish showing the red patch on its claw"
             class="aspect-4/3 w-full rounded-box object-cover"
             width="1280"
@@ -331,11 +331,11 @@ const faqs = [
     <!-- About the farm -->
     <section class="mx-auto grid max-w-7xl items-center gap-10 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:gap-14 lg:px-8 lg:py-20" aria-labelledby="about-title">
       <img
-        src="/images/bossgudo-arc-home-crayfish-tanks.jpg"
+        src="/images/bossgudo-arc-home-crayfish-tanks.webp"
         alt="Raised tarpaulin crayfish tanks at the farm, with floating plants on the water"
         class="aspect-4/3 w-full rounded-box object-cover"
-        width="2048"
-        height="1160"
+        width="1280"
+        height="725"
         loading="lazy"
       >
       <div>
@@ -389,7 +389,7 @@ const faqs = [
             young craylings for growing out to breeders for your own ponds.
           </p>
           <img
-            src="/images/redclaw-crayfish-wild.jpg"
+            src="/images/redclaw-crayfish-wild.webp"
             alt="A Red Claw crayfish on leaf litter"
             class="mt-8 aspect-16/7 w-full rounded-box object-cover"
             width="1280"

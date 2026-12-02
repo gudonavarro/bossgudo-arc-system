@@ -1,3 +1,18 @@
+<script setup lang="ts">
+// The About page's main photo is drawn by the page script, which the browser
+// only discovers late. Preloading starts the download right away.
+useHead({
+  link: [
+    {
+      rel: "preload",
+      as: "image",
+      href: "/images/redclaw-crayfish.webp",
+      fetchpriority: "high",
+    },
+  ],
+});
+</script>
+
 <template>
   <FeaturePage title="About the Farm" description="Practical Australian Red Claw support for people building or growing a farm.">
     <div class="panel">

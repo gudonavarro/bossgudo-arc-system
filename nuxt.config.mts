@@ -1,4 +1,5 @@
 import tailwindcss from "@tailwindcss/vite";
+import { minifyLegacyScript } from "./build/minify-legacy-script";
 
 export default defineNuxtConfig({
   compatibilityDate: "2026-11-11",
@@ -8,7 +9,7 @@ export default defineNuxtConfig({
     port: 3001,
   },
   vite: {
-    plugins: [tailwindcss()],
+    plugins: [tailwindcss(), minifyLegacyScript()],
     optimizeDeps: {
       include: ["@vue/devtools-core"],
     },
@@ -16,6 +17,26 @@ export default defineNuxtConfig({
   typescript: {
     strict: true,
     typeCheck: false,
+  },
+  nitro: {
+    // Ships gzip and Brotli copies of the built JS, CSS and other static
+    // files, so the Node server sends them compressed. (Vercel compresses on
+    // its own as well; this keeps other hosts and local runs just as fast.)
+    compressPublicAssets: true,
+  },
+  routeRules: {
+    // Self-hosted fonts never change in place (a new version gets a new
+    // file name), so browsers and the CDN may keep them for a year.
+    "/fonts/**": {
+      headers: { "cache-control": "public, max-age=31536000, immutable" },
+    },
+    // Site photos keep their names when replaced, so they are cached for a
+    // day and then refreshed in the background (up to a week).
+    "/images/**": {
+      headers: {
+        "cache-control": "public, max-age=86400, stale-while-revalidate=604800",
+      },
+    },
   },
   runtimeConfig: {
     mongodbUri: process.env.MONGODB_URI || "",
@@ -41,15 +62,14 @@ export default defineNuxtConfig({
       ],
       link: [
         { rel: "icon", type: "image/png", href: "/images/boss-gudo-logo.png" },
-        { rel: "preconnect", href: "https://fonts.googleapis.com" },
+        // Inter is self-hosted (see main.css); start loading the main file
+        // early so text switches to it quickly.
         {
-          rel: "preconnect",
-          href: "https://fonts.gstatic.com",
+          rel: "preload",
+          href: "/fonts/inter-latin.woff2",
+          as: "font",
+          type: "font/woff2",
           crossorigin: "",
-        },
-        {
-          rel: "stylesheet",
-          href: "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap",
         },
       ],
     },

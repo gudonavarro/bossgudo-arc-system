@@ -55,11 +55,15 @@ useHead(() => ({
   <AdminTopbar v-if="isAdminPage" />
 
   <div id="content" class="min-h-[60vh]">
+    <!--
+      Customer pages drawn by the page script start empty. min-h-dvh keeps the footer
+      below the fold until they render, so it does not jump down (layout shift).
+    -->
     <main
       id="app"
       v-show="legacyPageVisible"
       class="legacy-view w-full"
-      :class="isAdminPage ? '' : 'mx-auto max-w-7xl px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pt-8'"
+      :class="isAdminPage ? '' : 'mx-auto min-h-dvh max-w-7xl px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pt-8'"
     />
     <div v-show="!legacyPageVisible"><NuxtPage /></div>
   </div>

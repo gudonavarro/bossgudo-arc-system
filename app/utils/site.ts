@@ -20,13 +20,13 @@ export const MAPS_URL = `https://www.google.com/maps/search/?api=1&query=${encod
 /** Attribution for the CC BY-SA 4.0 photos in public/images. */
 export const PHOTO_CREDITS = [
   {
-    file: "redclaw-crayfish.jpg",
+    file: "redclaw-crayfish.webp",
     subject: "Red Claw crayfish",
     author: "5snake5",
     source: "https://commons.wikimedia.org/wiki/File:Cherax_quadricarinatus_im_Aquarium.jpg",
   },
   {
-    file: "redclaw-crayfish-wild.jpg",
+    file: "redclaw-crayfish-wild.webp",
     subject: "Red Claw on leaf litter",
     author: "nature.catcher",
     source: "https://commons.wikimedia.org/wiki/File:Australian_red_claw_crayfish_(Cherax_quadricarinatus).jpg",
