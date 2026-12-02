@@ -47,15 +47,14 @@ export default defineNuxtConfig({
       ],
       link: [
         { rel: "icon", type: "image/png", href: "/images/boss-gudo-logo.png" },
-        { rel: "preconnect", href: "https://fonts.googleapis.com" },
+        // Inter is self-hosted (see main.css); start loading the main file
+        // early so text switches to it quickly.
         {
-          rel: "preconnect",
-          href: "https://fonts.gstatic.com",
+          rel: "preload",
+          href: "/fonts/inter-latin.woff2",
+          as: "font",
+          type: "font/woff2",
           crossorigin: "",
-        },
-        {
-          rel: "stylesheet",
-          href: "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap",
         },
       ],
     },
