@@ -1,5 +1,3 @@
-import { createRequire } from "node:module";
-import { resolve } from "node:path";
 import {
   defineEventHandler,
   setResponseHeader,
@@ -10,8 +8,8 @@ import { getSessionModel } from "../../models/session";
 import { getUserModel } from "../../models/user";
 import { createAuthCollections } from "../../utils/auth-collections";
 import { connectMongoose } from "../../utils/mongoose";
-
-const require = createRequire(import.meta.url);
+// authenticate.js is CommonJS; importing it lets the bundler include it.
+import authenticateModule from "../../utils/authenticate.js";
 
 interface AuthUser {
   id: string;
@@ -41,9 +39,7 @@ type Authenticate = (
   next: () => void,
 ) => Promise<unknown>;
 
-const { createAuthenticationMiddleware } = require(
-  resolve(process.cwd(), "server/utils/authenticate.js"),
-) as {
+const { createAuthenticationMiddleware } = authenticateModule as {
   createAuthenticationMiddleware: () => Authenticate;
 };
 

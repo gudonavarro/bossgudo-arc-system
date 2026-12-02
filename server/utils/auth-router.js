@@ -3,22 +3,17 @@ const bcrypt = require("bcrypt");
 const express = require("express");
 const { ipKeyGenerator, rateLimit } = require("express-rate-limit");
 const { ObjectId } = require("mongodb");
-const path = require("node:path");
 const net = require("node:net");
-const serverUtilsPath = (fileName) =>
-  path.resolve(process.cwd(), "server", "utils", fileName);
 const {
   clearSessionCookie,
   createSession,
   invalidateSession,
-} = require(serverUtilsPath("session.js"));
+} = require("./session.js");
 const {
   SESSION_COOKIE_NAME,
   createAuthenticationMiddleware,
-} = require(serverUtilsPath("authenticate.js"));
-const { isValidEmailAddress, sendEmail } = require(
-  serverUtilsPath("email-mailer.js"),
-);
+} = require("./authenticate.js");
+const { isValidEmailAddress, sendEmail } = require("./email-mailer.js");
 const {
   createResetCode,
   createResetCodeEmail,
@@ -28,7 +23,7 @@ const {
   matchesResetCodeHash,
   readResetToken,
   RESET_COOKIE_NAME,
-} = require(serverUtilsPath("password-reset.js"));
+} = require("./password-reset.js");
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s.]+\.[^@\s.]+$/;
 const PHONE_PATTERN = /^(?:09|\+639)\d{9}$/;

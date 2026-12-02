@@ -1,13 +1,14 @@
 import { defineEventHandler, getRequestIP, setResponseStatus } from "h3";
-import { createRequire } from "node:module";
-import { resolve } from "node:path";
 import type { ServerResponse } from "node:http";
+// @ts-expect-error -- express ships without type declarations; ExpressFactory below describes what is used.
+import expressModule from "express";
 import { getSessionModel } from "../../models/session";
 import { getUserModel } from "../../models/user";
 import { createAuthCollections } from "../../utils/auth-collections";
 import { connectMongoose } from "../../utils/mongoose";
+// auth-router.js is CommonJS; importing it lets the bundler include it.
+import authRouterModule from "../../utils/auth-router.js";
 
-const require = createRequire(import.meta.url);
 type ExpressMiddleware = (
   request: unknown,
   response: unknown,
@@ -27,10 +28,10 @@ interface ExpressFactory {
   json: (options: { limit: string }) => ExpressMiddleware;
 }
 
-const { createAuthRouter } = require(resolve(process.cwd(), "server/utils/auth-router.js")) as {
+const { createAuthRouter } = authRouterModule as {
   createAuthRouter: () => ExpressMiddleware;
 };
-const express = require("express") as ExpressFactory;
+const express = expressModule as unknown as ExpressFactory;
 
 type CookieSameSite = "lax" | "strict" | "none";
 
