@@ -1,4 +1,5 @@
 import tailwindcss from "@tailwindcss/vite";
+import { minifyLegacyScript } from "./build/minify-legacy-script";
 
 export default defineNuxtConfig({
   compatibilityDate: "2026-11-11",
@@ -8,7 +9,7 @@ export default defineNuxtConfig({
     port: 3001,
   },
   vite: {
-    plugins: [tailwindcss()],
+    plugins: [tailwindcss(), minifyLegacyScript()],
     optimizeDeps: {
       include: ["@vue/devtools-core"],
     },
