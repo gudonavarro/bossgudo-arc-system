@@ -23,6 +23,20 @@ export default defineNuxtConfig({
     // its own as well; this keeps other hosts and local runs just as fast.)
     compressPublicAssets: true,
   },
+  routeRules: {
+    // Self-hosted fonts never change in place (a new version gets a new
+    // file name), so browsers and the CDN may keep them for a year.
+    "/fonts/**": {
+      headers: { "cache-control": "public, max-age=31536000, immutable" },
+    },
+    // Site photos keep their names when replaced, so they are cached for a
+    // day and then refreshed in the background (up to a week).
+    "/images/**": {
+      headers: {
+        "cache-control": "public, max-age=86400, stale-while-revalidate=604800",
+      },
+    },
+  },
   runtimeConfig: {
     mongodbUri: process.env.MONGODB_URI || "",
     mongodbDatabase:
