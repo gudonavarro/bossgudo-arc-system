@@ -1,5 +1,5 @@
 import express from "express";
-import { createRequire } from "node:module";
+import authenticateModule from "./authenticate.js";
 import {
   CUSTOMER_FILTERS,
   customerBookingHistory,
@@ -15,13 +15,8 @@ import {
   parsePagination,
 } from "./service-booking";
 
-const require = createRequire(import.meta.url);
-const path = require("node:path");
-const serverUtilsPath = (fileName) =>
-  path.resolve(process.cwd(), "server", "utils", fileName);
-const { createAuthenticationMiddleware } = require(
-  serverUtilsPath("authenticate.js"),
-);
+// authenticate.js is CommonJS; the bundler includes it through this import.
+const { createAuthenticationMiddleware } = authenticateModule;
 
 const MAX_SEARCH_LENGTH = 100;
 const MAX_PAGE = 1000;

@@ -1,6 +1,6 @@
 import express from "express";
 import mongoose from "mongoose";
-import { createRequire } from "node:module";
+import authenticateModule from "./authenticate.js";
 import {
   VISITATION_STATUSES,
   VISIT_TYPES,
@@ -19,13 +19,8 @@ import {
   validateCustomerContact,
 } from "./service-booking";
 
-const require = createRequire(import.meta.url);
-const path = require("node:path");
-const serverUtilsPath = (fileName) =>
-  path.resolve(process.cwd(), "server", "utils", fileName);
-const { createAuthenticationMiddleware } = require(
-  serverUtilsPath("authenticate.js"),
-);
+// authenticate.js is CommonJS; the bundler includes it through this import.
+const { createAuthenticationMiddleware } = authenticateModule;
 
 const ACTIVE_VISIT_STATUSES = ["Confirmed", "Booked", "Pending Review", "Approved"];
 const MAX_REASON_LENGTH = 500;
