@@ -27,7 +27,7 @@ function getSafeNextPath() {
 
 const loginTarget = computed(() => {
   const next = getSafeNextPath();
-  return next ? { path: "/customer-login", query: { next } } : "/customer-login";
+  return next ? { path: "/login", query: { next } } : "/login";
 });
 
 async function submit() {

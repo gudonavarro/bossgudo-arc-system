@@ -32,9 +32,10 @@ Passwords are limited to 72 UTF-8 bytes because bcrypt truncates longer inputs.
 
 Nuxt creates these routes from the page files in `app/pages`:
 
-- `/customer-login` is the customer sign-in page. Its `guest` middleware sends
+- `/login` is the customer sign-in page. Its `guest` middleware sends
   users with an existing session to the safe `next` destination or home. The
-  page submits to the existing `POST /api/auth/login` endpoint.
+  page submits to the existing `POST /api/auth/login` endpoint. The old
+  `/customer-login` address redirects here and keeps its query string.
 - `/register` also uses the `guest` middleware and submits to the existing
   `POST /api/auth/register` endpoint.
 - `/forgot-password` requests and verifies a six-digit reset code before
@@ -42,14 +43,12 @@ Nuxt creates these routes from the page files in `app/pages`:
   HTTP-only authorization cookie issued by the verification API.
 - `/mybookings` uses the `auth` middleware, which checks
   `GET /api/auth/session` and redirects signed-out users to
-  `/customer-login`, preserving their requested destination.
+  `/login`, preserving their requested destination.
 - `/admin` uses the `admin` middleware. It checks the session and redirects
-  signed-out users to `/customer-login`; a signed-in user without the admin
-  role is redirected home.
-- `/admin-login` is a separate frontend-only interface. It does not submit or
-  verify credentials, call an admin sign-in endpoint, or provide registration.
-  The app-wide session restoration may still call `GET /api/auth/session`. The
-  page does not grant access to `/admin`.
+  anyone who is not a signed-in administrator to `/admin-login`.
+- `/admin-login` is the administrator sign-in page. It submits to
+  `POST /api/auth/admin/login`, which only accepts accounts with the admin
+  role. There is no admin registration.
 
 ## Customer registration API
 
@@ -97,9 +96,8 @@ rerunning it does not create a duplicate record.
 
 The `auth` and `admin` middleware provide frontend navigation behavior only;
 they are not a security boundary. Server-side endpoints and resources must
-enforce authorization independently. The application currently includes
-server-side auth and MongoDB integrations for its existing customer flows; the
-admin-login placeholder does not add or change those integrations.
+enforce authorization independently, and the `/api/admin/...` endpoints do:
+each one requires a signed-in administrator session.
 
 ## Booking calendar availability
 

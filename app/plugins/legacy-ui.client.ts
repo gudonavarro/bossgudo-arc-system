@@ -7,7 +7,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   const auth = useAuth();
   let appIsMounted = false;
   const publicPages = new Set([
-    "/customer-login",
+    "/login",
     "/admin-login",
     "/register",
     "/forgot-password",

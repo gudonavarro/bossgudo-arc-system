@@ -17,9 +17,9 @@ const legacyPages = new Set([
   "mybookings",
   "admin",
 ]);
-const authPages = new Set(["customer-login", "register"]);
+const authPages = new Set(["login", "register"]);
 const standalonePages = new Set([
-  "customer-login",
+  "login",
   "admin-login",
   "register",
   "forgot-password",

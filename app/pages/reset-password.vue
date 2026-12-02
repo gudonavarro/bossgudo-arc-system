@@ -77,7 +77,7 @@ async function submit() {
     </form>
 
     <p class="mt-6 border-t border-base-300 pt-5 text-center text-base">
-      <NuxtLink to="/customer-login" class="link link-primary font-semibold">{{ completed ? "Login" : "Back to Customer Login" }}</NuxtLink>
+      <NuxtLink to="/login" class="link link-primary font-semibold">{{ completed ? "Login" : "Back to Login" }}</NuxtLink>
     </p>
   </AuthLayout>
 </template>
