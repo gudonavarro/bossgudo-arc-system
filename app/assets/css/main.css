@@ -572,6 +572,10 @@
     /* Headings use Inter, the same family as the admin dashboard. */
     --font-display: var(--font-sans);
   }
+  /* The admin login matches the customer login: Inter headings too. */
+  body[data-page="admin-login"] {
+    --font-display: var(--font-sans);
+  }
 }
 @layer components {
   [data-theme="bossgudo"] .page-title {
