@@ -1,7 +1,7 @@
 import { getSafeRedirectPath, type AuthRole } from "./customer-auth";
 
 export function getLogoutRedirect(role: AuthRole | null | undefined): string {
-  return role === "admin" ? "/admin-login" : "/customer-login";
+  return role === "admin" ? "/admin-login" : "/login";
 }
 
 export function getLogoutCancelRedirect(

@@ -138,7 +138,7 @@ function changeEmail() {
 
     <p class="mt-6 border-t border-base-300 pt-5 text-center text-base text-base-content/75">
       Remember your password?
-      <NuxtLink to="/customer-login" class="link link-primary font-semibold">Log in</NuxtLink>
+      <NuxtLink to="/login" class="link link-primary font-semibold">Log in</NuxtLink>
     </p>
   </AuthLayout>
 </template>

@@ -88,7 +88,7 @@ watch(
             Log out
           </NuxtLink>
         </template>
-        <NuxtLink v-else to="/customer-login" class="nav-btn btn hidden sm:inline-flex">
+        <NuxtLink v-else to="/login" class="nav-btn btn hidden sm:inline-flex">
           <AppIcon name="log-in" size="size-4" />
           Log in
         </NuxtLink>
@@ -137,7 +137,7 @@ watch(
             <AppIcon name="log-out" />
             Log out
           </NuxtLink>
-          <NuxtLink v-else to="/customer-login" class="mobile-login py-3 font-semibold">
+          <NuxtLink v-else to="/login" class="mobile-login py-3 font-semibold">
             <AppIcon name="log-in" />
             Log in or create an account
           </NuxtLink>

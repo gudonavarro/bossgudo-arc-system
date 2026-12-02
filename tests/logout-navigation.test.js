@@ -10,8 +10,8 @@ const {
 
 test("redirects each role to its own login page after logout", () => {
   assert.equal(getLogoutRedirect("admin"), "/admin-login");
-  assert.equal(getLogoutRedirect("customer"), "/customer-login");
-  assert.equal(getLogoutRedirect(null), "/customer-login");
+  assert.equal(getLogoutRedirect("customer"), "/login");
+  assert.equal(getLogoutRedirect(null), "/login");
 });
 
 test("returns to a safe page when logout is canceled", () => {

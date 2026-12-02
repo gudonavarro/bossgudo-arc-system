@@ -559,7 +559,7 @@ function pickPkg(id) {
 }
 function requireBookingLogin() {
   if (loggedIn) return false;
-  const loginPath = `/customer-login?next=${encodeURIComponent("/booking")}`;
+  const loginPath = `/login?next=${encodeURIComponent("/booking")}`;
   if (typeof window.__bossGudoNavigate === "function") {
     void window.__bossGudoNavigate(loginPath);
   } else {
@@ -1156,7 +1156,7 @@ const pageFiles = {
   shop: "/shop",
   booking: "/booking",
   mybookings: "/mybookings",
-  "customer-login": "/customer-login",
+  login: "/login",
   register: "/register",
   admin: "/admin",
 };
@@ -1166,7 +1166,7 @@ const pageTitles = {
   shop: "Shop",
   booking: "Bookings",
   mybookings: "My Bookings",
-  "customer-login": "Login",
+  login: "Login",
   admin: "Admin Dashboard",
   register: "Create an Account",
   success: "Booking Submitted",
@@ -4170,7 +4170,7 @@ function renderHomePage() {
 }
 function renderCurrentPage() {
   if (page === "home") return;
-  if (page === "customer-login") {
+  if (page === "login") {
     app.replaceChildren();
     return;
   }

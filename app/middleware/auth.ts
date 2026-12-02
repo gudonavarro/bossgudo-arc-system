@@ -7,7 +7,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (!user) {
     return navigateTo(
       {
-        path: "/customer-login",
+        path: "/login",
         query: to.path !== "/" ? { next: to.fullPath } : undefined,
       },
       { replace: true },
