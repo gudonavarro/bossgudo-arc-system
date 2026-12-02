@@ -11,10 +11,28 @@ const { createAuthenticationMiddleware } = require(
 );
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
 const MAX_SEARCH_LENGTH = 100;
-// A page on this website, such as /shop. The chatbot only shows links like
-// this, so other addresses (other sites, javascript: and so on) are refused.
+// A page on this website, such as /shop.
 // eslint-disable-next-line no-control-regex -- control characters are refused on purpose
 const SITE_PATH_PATTERN = /^\/(?!\/)[^\s\\\u0000-\u001f\u007f]*$/;
+// eslint-disable-next-line no-control-regex -- control characters are refused on purpose
+const UNSAFE_URL_CHARACTERS = /[\s\\\u0000-\u001f\u007f]/;
+
+/**
+ * A secure outside address, such as the farm's Facebook page. Only https
+ * links with a host and no embedded username or password are accepted, so
+ * javascript:, data:, plain http and similar addresses are refused.
+ * Returns the normalized address, or null.
+ */
+function externalLinkHref(href) {
+  if (UNSAFE_URL_CHARACTERS.test(href)) return null;
+  try {
+    const url = new URL(href);
+    if (url.protocol !== "https:" || !url.hostname || url.username || url.password) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
 
 function getErrorName(error) {
   return error instanceof Error ? error.name : "UnknownError";
@@ -82,7 +100,10 @@ function parseFaqListQuery(query) {
   return { value: { search, status } };
 }
 
-/** Optional link shown with the answer: a label and a page on this site. */
+/**
+ * Optional link shown with the answer: a label and either a page on this
+ * site (/shop) or a secure outside address (https://...).
+ */
 function validateLink(link) {
   if (link === null) return { value: null };
   if (!link || typeof link !== "object" || Array.isArray(link)) {
@@ -93,10 +114,12 @@ function validateLink(link) {
   if (!label || label.length > 80) {
     return { error: "Link label is required and must be at most 80 characters." };
   }
-  if (!href || href.length > 500 || !SITE_PATH_PATTERN.test(href)) {
-    return { error: "Link must be a page on this website, such as /shop." };
-  }
-  return { value: { label, href } };
+  const error = "Link must be a page on this website, such as /shop, or a secure address starting with https://.";
+  if (!href || href.length > 500) return { error };
+  if (SITE_PATH_PATTERN.test(href)) return { value: { label, href } };
+  const external = externalLinkHref(href);
+  if (!external || external.length > 500) return { error };
+  return { value: { label, href: external } };
 }
 
 function escapeRegExp(text) {
