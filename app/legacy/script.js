@@ -1728,11 +1728,23 @@ function visitBooking() {
   return `${pageHead(["Home", "Bookings", "Book a Visitation"], "Book a Visitation", "Visit the farm with 1–5 visitors on an available Saturday or Sunday.", changeBookingTypeButton())}${wizardHeader(["Date", "Details", "Review"], visitStep)}<div class="panel mt-0">${stepContent}</div>`;
 }
 function visitDateStep() {
-  if (visitMode === "special")
+  if (visitMode === "special" && SPECIAL_DATE_REQUESTS_ENABLED)
     return `<h2 class="step-title">Request a special date</h2><p class="muted">Use this for a date outside the regular weekend schedule, such as a weekday or a closed weekend. The admin reviews every request, and the visit is not confirmed until it is approved.</p><div class="field-grid"><div class="field"><label for="specialDate">Requested date</label><input class="input w-full" id="specialDate" type="date" min="${TOMORROW_ISO}" value="${safe(visitDate)}" onchange="visitDate=this.value"></div><div class="field"><label for="specialReason">Reason for this date</label><input class="input w-full" id="specialReason" maxlength="160" value="${safe(visitReason)}" placeholder="e.g. Only available on weekdays" oninput="visitReason=this.value"></div></div><div class="wizard-actions"><button class="btn" onclick="setVisitMode('regular')">${icon("arrow-left")}Back to weekend calendar</button><button class="btn btn-primary" onclick="visitToDetails()">Continue to Details${icon("arrow-right")}</button></div>`;
-  return `<h2 class="step-title">Select a visit date</h2><p class="muted">Farm visits are open on available Saturdays and Sundays. Calendar availability is managed by the farm.</p><div class="cal-wrap mt-5">${calendarBlock("visit")}<div class="space-y-4"><div class="tile"><h3 class="tile-title">${icon("calendar-check", "size-4 text-primary")}Selected date</h3><p class="text-lg font-semibold">${visitDate ? fmtDate(visitDate, true) : '<span class="muted text-base font-normal">Choose an available green date</span>'}</p></div><div class="notice flex items-center gap-2">${icon("users", "size-4 text-primary")}Each visit is for 1–5 visitors.</div><div class="tile"><h3 class="tile-title">Need a different date?</h3><p class="muted text-sm">Dates outside the regular weekend schedule need admin review.</p><button class="btn btn-sm mt-3" onclick="setVisitMode('special')">${icon("calendar-plus")}Request a special date</button></div></div></div><div class="wizard-actions"><button class="btn" onclick="changeBookingType()">${icon("arrow-left")}Back</button><button class="btn btn-primary" onclick="visitToDetails()">Continue to Details${icon("arrow-right")}</button></div>`;
+  return `<h2 class="step-title">Select a visit date</h2><p class="muted">Farm visits are open on available Saturdays and Sundays. Calendar availability is managed by the farm.</p><div class="cal-wrap mt-5">${calendarBlock("visit")}<div class="space-y-4"><div class="tile"><h3 class="tile-title">${icon("calendar-check", "size-4 text-primary")}Selected date</h3><p class="text-lg font-semibold">${visitDate ? fmtDate(visitDate, true) : '<span class="muted text-base font-normal">Choose an available green date</span>'}</p></div><div class="notice flex items-center gap-2">${icon("users", "size-4 text-primary")}Each visit is for 1–5 visitors.</div>${specialDateOffer()}</div></div><div class="wizard-actions"><button class="btn" onclick="changeBookingType()">${icon("arrow-left")}Back</button><button class="btn btn-primary" onclick="visitToDetails()">Continue to Details${icon("arrow-right")}</button></div>`;
+}
+/**
+ * Special-date visit requests (a weekday or a closed weekend, reviewed by
+ * the admin) are switched off for customers for now. The request form, the
+ * server endpoint and the admin review still work; set this to true to show
+ * the "Request a special date" option again.
+ */
+const SPECIAL_DATE_REQUESTS_ENABLED = false;
+function specialDateOffer() {
+  if (!SPECIAL_DATE_REQUESTS_ENABLED) return "";
+  return `<div class="tile"><h3 class="tile-title">Need a different date?</h3><p class="muted text-sm">Dates outside the regular weekend schedule need admin review.</p><button class="btn btn-sm mt-3" onclick="setVisitMode('special')">${icon("calendar-plus")}Request a special date</button></div>`;
 }
 function setVisitMode(m) {
+  if (m === "special" && !SPECIAL_DATE_REQUESTS_ENABLED) return;
   visitMode = m;
   visitDate = "";
   render();
