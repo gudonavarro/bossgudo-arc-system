@@ -10,6 +10,18 @@ import { publicCustomPondPricing } from "./service-catalog";
  * Public package endpoints for the storefront. Only active packages are
  * visible; no login is required because the Shop page is public.
  */
+/** Only the fields the public catalog shows (no audit or staff data). */
+const PUBLIC_PACKAGE_FIELDS =
+  "code name description category price layers dimensions inclusions featured image sortOrder";
+/**
+ * The public package list may be reused by the CDN for 60 seconds and then
+ * refreshed in the background, so most visits do not reach the database.
+ * Browsers still revalidate every time (max-age=0). Booking prices are always
+ * recalculated from the database on submission, so this never changes what a
+ * customer pays. Calendar, booking and payment responses are never cached.
+ */
+const PUBLIC_PACKAGE_CACHE = "public, max-age=0, s-maxage=60, stale-while-revalidate=300";
+
 function createServicePackageRouter() {
   const router = express.Router();
 
@@ -17,9 +29,10 @@ function createServicePackageRouter() {
     const { ServicePackage } = request.packageModels;
     try {
       const packages = await ServicePackage.find({ status: "Active" })
+        .select(PUBLIC_PACKAGE_FIELDS)
         .sort({ sortOrder: 1, name: 1 })
         .lean();
-      response.set("Cache-Control", "no-cache");
+      response.set("Cache-Control", PUBLIC_PACKAGE_CACHE);
       return response.status(200).json({
         packages: packages.map(serializePublicPackage),
         customPondPricing: publicCustomPondPricing(),
@@ -58,4 +71,4 @@ function createServicePackageRouter() {
   return router;
 }
 
-export { createServicePackageRouter };
+export { PUBLIC_PACKAGE_CACHE, PUBLIC_PACKAGE_FIELDS, createServicePackageRouter };
