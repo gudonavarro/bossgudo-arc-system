@@ -146,7 +146,7 @@ function clearFieldError(field: RegistrationField) {
 
       <button class="btn btn-primary w-full" type="submit" :disabled="pending" :aria-busy="pending">
         <span v-if="pending" class="loading loading-spinner loading-sm" aria-hidden="true" />
-        {{ pending ? "Creating..." : "Create Account" }}
+        {{ pending ? "Creating..." : "Create account" }}
       </button>
     </form>
 

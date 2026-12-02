@@ -20,6 +20,9 @@ const isAdmin = computed(
   () => isAuthenticated.value && user.value?.role === "admin",
 );
 const firstName = computed(() => user.value?.firstName || "Account");
+// On the login and sign-up pages the "Log in" button would only reload
+// the page the visitor is already on, so it is hidden there.
+const onAuthPage = computed(() => ["/login", "/register"].includes(route.path));
 
 watch(
   () => route.fullPath,
@@ -88,7 +91,7 @@ watch(
             Log out
           </NuxtLink>
         </template>
-        <NuxtLink v-else to="/login" class="nav-btn btn hidden sm:inline-flex">
+        <NuxtLink v-else-if="!onAuthPage" to="/login" class="nav-btn btn hidden sm:inline-flex">
           <AppIcon name="log-in" size="size-4" />
           Log in
         </NuxtLink>
@@ -132,7 +135,7 @@ watch(
             Admin dashboard
           </NuxtLink>
         </li>
-        <li class="mobile-nav-divider mt-2 border-t pt-2">
+        <li v-if="isAuthenticated || !onAuthPage" class="mobile-nav-divider mt-2 border-t pt-2">
           <NuxtLink v-if="isAuthenticated" :to="logoutTarget" class="py-3">
             <AppIcon name="log-out" />
             Log out

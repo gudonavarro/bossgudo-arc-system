@@ -95,7 +95,7 @@ async function submit() {
 
       <button class="btn btn-neutral w-full" type="submit" :disabled="pending" :aria-busy="pending">
         <span v-if="pending" class="loading loading-spinner loading-sm" aria-hidden="true" />
-        {{ pending ? "Signing in..." : "Log In" }}
+        {{ pending ? "Signing in..." : "Log in" }}
       </button>
     </form>
 

@@ -16,7 +16,8 @@ withDefaults(
   }>(),
   {
     eyebrow: "Sustainable aquaculture support",
-    heading: "Welcome to Boss Gudo.",
+    // A non-breaking space keeps "Boss Gudo" together on one line.
+    heading: "Welcome to Boss Gudo.",
     copy: "From pond packages to farm visits, we help growers build healthy, productive Australian Red Claw systems with practical support at every stage.",
     benefits: () => [
       "Pond packages and custom design",
@@ -62,15 +63,17 @@ withDefaults(
           'bg-neutral/80': variant === 'customer' && showPhoto,
         }"
       />
-      <div class="relative z-10 flex w-full flex-col justify-between p-12 text-white xl:p-16">
-        <NuxtLink to="/" class="flex w-fit items-center gap-3">
+      <div class="relative z-10 flex w-full flex-col gap-10 p-12 text-white xl:p-16">
+        <!-- The navbar above already shows the logo, so it is only repeated here
+             on pages without one (the admin login). -->
+        <NuxtLink v-if="!withHeader" to="/" class="flex w-fit items-center gap-3">
           <img src="/images/boss-gudo-logo.png" alt="" class="size-12 rounded-full bg-white p-0.5" width="48" height="48">
           <span class="leading-tight">
             <span class="block font-display text-xl font-semibold">BOSSGUDO</span>
             <span class="block text-xs font-semibold uppercase tracking-[0.18em] text-white/90">A.R.C. Aqua Farm</span>
           </span>
         </NuxtLink>
-        <div class="max-w-lg">
+        <div class="my-auto max-w-lg">
           <p class="text-sm font-semibold uppercase tracking-[0.16em] text-white/90">{{ eyebrow }}</p>
           <p class="mt-3 font-display text-4xl leading-tight font-semibold text-white xl:text-5xl">{{ heading }}</p>
           <p class="mt-5 text-base leading-relaxed text-white/90">{{ copy }}</p>
@@ -89,7 +92,7 @@ withDefaults(
 
     <section class="flex items-center justify-center px-4 py-10 sm:px-8" :aria-label="label">
       <div class="w-full max-w-lg">
-        <NuxtLink to="/" class="mb-8 flex items-center justify-center gap-3 lg:hidden">
+        <NuxtLink v-if="!withHeader" to="/" class="mb-8 flex items-center justify-center gap-3 lg:hidden">
           <img src="/images/boss-gudo-logo.png" alt="" class="size-11 rounded-full" width="44" height="44">
           <span class="leading-tight">
             <span class="block font-display text-lg font-semibold">BOSSGUDO</span>
