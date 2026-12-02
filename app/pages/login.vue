@@ -102,13 +102,13 @@ async function submit() {
 
       <button class="btn btn-primary w-full" type="submit" :disabled="pending" :aria-busy="pending">
         <span v-if="pending" class="loading loading-spinner loading-sm" aria-hidden="true" />
-        {{ pending ? "Logging in..." : "Log In" }}
+        {{ pending ? "Logging in..." : "Log in" }}
       </button>
     </form>
 
     <p class="mt-6 border-t border-base-300 pt-5 text-center text-base text-base-content/75">
       Need an account?
-      <NuxtLink :to="registerTarget" class="link link-primary font-semibold">Create Account</NuxtLink>
+      <NuxtLink :to="registerTarget" class="link link-primary font-semibold">Create account</NuxtLink>
     </p>
   </AuthLayout>
 </template>
