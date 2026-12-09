@@ -2431,9 +2431,10 @@ function admin() {
     ["special", "Special-Date Requests", c.special, "calendar-plus", true], // hidden from sidebar
     ["g", "Schedule"],
     ["calendar", "Calendar Controls", 0, "calendar-days"],
-    ["g", "Catalog & Content"],
-    ["catalog", "Package Catalog", 0, "package"],
-    ["faqs", "Assistant FAQs", 0, "message-square-text"],
+    // Hidden from the sidebar; the API-backed views remain available for later restoration.
+    ["g", "Catalog & Content", 0, "", true],
+    ["catalog", "Package Catalog", 0, "package", true],
+    ["faqs", "Assistant FAQs", 0, "message-square-text", true],
     ["g", "People & Money"],
     ["customers", "Customers", 0, "users"],
     ["sales", "Sales Records", 0, "chart-column"],
