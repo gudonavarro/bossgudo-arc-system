@@ -23,6 +23,9 @@ export default defineNuxtConfig({
     // files, so the Node server sends them compressed. (Vercel compresses on
     // its own as well; this keeps other hosts and local runs just as fast.)
     compressPublicAssets: true,
+    // The end-to-end test build (tests/e2e/build.mjs) goes to its own folder so it
+    // never replaces a normal build.
+    ...(process.env.E2E_BUILD ? { output: { dir: ".output-e2e" } } : {}),
   },
   routeRules: {
     // Self-hosted fonts never change in place (a new version gets a new
