@@ -2569,8 +2569,11 @@ function adminPaymentRecordsMarkup(b) {
     })
     .join("");
 }
+/** Visits still to happen; the owner marks each one completed or cancelled. */
+const UPCOMING_VISIT_STATUSES = ["Confirmed", "Booked", "Approved"];
 function adminCounts() {
   return {
+    visits: adminVisitations.filter((v) => UPCOMING_VISIT_STATUSES.includes(v.status)).length,
     bookings: adminServiceBookings.filter((b) => nextAction(b).fn).length,
     payments: adminServiceBookings.filter(
       (b) => b.payment === "Verification Pending" && b.pendingPayment,
@@ -2588,7 +2591,7 @@ function admin() {
     ["g", "Operations"],
     ["bookings", "Package Bookings", c.bookings, "clipboard-list"],
     ["payments", "Payments", c.payments, "wallet"],
-    ["visits", "Visitations", 0, "trees"],
+    ["visits", "Visitations", c.visits, "trees"],
     ["special", "Special-Date Requests", c.special, "calendar-plus", true], // hidden from sidebar
     ["g", "Schedule"],
     ["calendar", "Calendar Controls", 0, "calendar-days"],
@@ -3174,7 +3177,7 @@ function adminVisits() {
 }
 function matchesVisitFilter(visit) {
   if (vFilter === "upcoming") {
-    return ["Confirmed", "Booked", "Approved"].includes(visit.status);
+    return UPCOMING_VISIT_STATUSES.includes(visit.status);
   }
   if (vFilter === "completed") return visit.status === "Completed";
   if (vFilter === "cancelled") return visit.status === "Cancelled";
@@ -3189,7 +3192,7 @@ function visitTableRow(visit) {
   return `<tr><td data-label="Reference"><strong>${visit.ref}</strong><span class="block text-xs text-base-content/65">Submitted ${safe(visit.submittedAt)}</span></td><td data-label="Visitor">${safe(visit.name)}<span class="block text-xs text-base-content/65">${safe(visit.email)}</span><span class="block text-xs text-base-content/65">${safe(visit.phone)}</span></td><td data-label="Farm">${safe(visit.farm || "—")}</td><td data-label="Visit date" class="whitespace-nowrap">${fmtDate(visit.date, true)}</td><td data-label="Visitors">${visit.visitors}</td><td data-label="Type">${typeLabel}</td><td data-label="Status"><span class="badge badge-soft badge-sm ${visitStatusClass(visit.status)}">${safe(visit.status)}</span></td><td data-label="Manage"><div class="flex flex-wrap gap-1">${visitManageButtons(visit)}</div></td></tr>`;
 }
 function visitManageButtons(visit) {
-  const statusActions = ["Confirmed", "Booked", "Approved"].includes(visit.status)
+  const statusActions = UPCOMING_VISIT_STATUSES.includes(visit.status)
     ? `<button class="btn btn-primary btn-xs" onclick="updateVisit('${visit.ref}','Completed')">Mark completed</button><button class="btn btn-ghost btn-xs text-error" onclick="updateVisit('${visit.ref}','Cancelled')">Cancel</button>`
     : "";
   return `<button class="btn btn-xs" onclick="adminViewVisit('${visit.ref}')">${icon("eye", "size-3.5")}View</button>${statusActions}`;

@@ -30,6 +30,8 @@ const state = {
   packageRef: "",
   /** aria-label of the calendar day that booking reserved. */
   bookedDayLabel: "",
+  /** Reference of the farm visit booked in TC-CUS-06. */
+  visitRef: "",
 };
 
 let customer; // Page logged in as the customer.
@@ -115,6 +117,14 @@ async function finishServiceBooking(page, { reference }) {
 async function openAdminTab(page, name) {
   await page.getByRole("navigation", { name: "Admin sections" }).getByRole("button", { name }).click();
   await expect(page.locator("h1.admin-title")).toHaveText(name);
+}
+
+/** The count badge next to an admin sidebar section, such as Visitations. */
+function sidebarBadge(page, name) {
+  return page
+    .getByRole("navigation", { name: "Admin sections" })
+    .getByRole("button", { name })
+    .locator(".badge");
 }
 
 function bookingRow(page, ref) {
@@ -248,6 +258,7 @@ test("TC-CUS-06 A farm visit can be booked", async () => {
 
   await expect(customer.getByRole("heading", { name: "Visitation booked" })).toBeVisible();
   await expect(summaryLine(customer, "Visitors")).toContainText("3");
+  state.visitRef = (await summaryLine(customer, "Reference number").locator("strong").innerText()).trim();
 });
 
 test("TC-CUS-07 Only available dates can be chosen, and a booked date is unavailable", async () => {
@@ -298,6 +309,14 @@ test("TC-ADM-02 The admin can view customer bookings", async () => {
   await expect(row).toContainText("Confirmed");
   await expect(row).toContainText("Verification Pending");
   await expect(owner.locator("tbody tr", { hasText: "Custom Pond Design" })).toHaveCount(1);
+
+  // The farm visit from TC-CUS-06 is listed, with a badge until it is done.
+  await expect(sidebarBadge(owner, "Visitations")).toHaveText("1");
+  await openAdminTab(owner, "Visitations");
+  const visit = bookingRow(owner, state.visitRef);
+  await expect(visit).toContainText(`${CUSTOMER.firstName} ${CUSTOMER.lastName}`);
+  await expect(visit).toContainText("Confirmed");
+  await openAdminTab(owner, "Package Bookings");
 });
 
 test("TC-ADM-03 Verifying the down payment marks it Partially Paid", async () => {
@@ -379,6 +398,14 @@ test("TC-ADM-07 The completed and paid booking needs no further action", async (
   const card = customer.locator(".booking-card", { hasText: state.packageRef });
   await expect(card.getByText("Payment: Paid")).toBeVisible();
   await expect(card.getByText("Service completed and fully paid. Thank you!")).toBeVisible();
+
+  // Marking the farm visit completed clears its Visitations badge.
+  await openAdminTab(owner, "Visitations");
+  const visit = bookingRow(owner, state.visitRef);
+  await visit.getByRole("button", { name: "Mark completed" }).click();
+  await owner.getByRole("alertdialog").getByRole("button", { name: "Mark completed" }).click();
+  await expect(visit).toContainText("Completed");
+  await expect(sidebarBadge(owner, "Visitations")).toHaveCount(0);
 });
 
 test("TC-ADM-08 The admin can view the customer's records", async () => {
