@@ -1,0 +1,318 @@
+{
+  "faqs": [
+    {
+      "question": "How much crayfish?",
+      "keywords": [
+        "crayfish",
+        "craylings",
+        "juvenile",
+        "breeder",
+        "breeder trio",
+        "breeder quadro",
+        "kilo order",
+        "crayfish price",
+        "crayfish cost",
+        "price list"
+      ],
+      "answer": "Crayfish Prices:\n\n- Craylings (1–2 inches, 50 pcs): ₱1,300\n- Juvenile (2–3 inches, 25 pcs): ₱1,750\n- Breeder Trio (3–4 inches): ₱900\n- Breeder Trio (4–5 inches): ₱1,100\n- Breeder Quadro (3–4 inches): ₱1,200\n- Breeder Quadro (4–5 inches): ₱1,500\n- Kilo Order (4–5 inches, all male): ₱1,800\n- Kilo Order (4–5 inches, mixed gender): ₱2,500 (Minimum: 10 females)",
+      "link": null,
+      "active": true,
+      "createdAt": "2026-11-16T10:44:45.725Z",
+      "updatedAt": "2026-11-16T10:44:45.725Z"
+    },
+    {
+      "question": "How much setup?",
+      "keywords": [
+        "setup",
+        "pond setup",
+        "setup price",
+        "setup cost",
+        "how much setup",
+        "PVC setup",
+        "slotted angle bar setup",
+        "pond package"
+      ],
+      "answer": "You can view our available pond setups, package options, prices, and inclusions in our Shop. Click the View Setups link below to explore our available options.",
+      "link": {
+        "label": "View Setups",
+        "href": "/shop"
+      },
+      "active": true,
+      "createdAt": "2026-11-16T11:01:26.256Z",
+      "updatedAt": "2026-11-16T11:01:26.256Z"
+    },
+    {
+      "question": "Where is Boss Gudo A.R.C. Aqua Farm located?",
+      "keywords": [
+        "location",
+        "farm location",
+        "address",
+        "where are you located",
+        "where is your farm",
+        "contact",
+        "contact number",
+        "phone number",
+        "how to contact",
+        "Waze",
+        "Google Maps",
+        "directions",
+        "EPZA",
+        "find"
+      ],
+      "answer": "BOSSGUDO A.R.C. AQUA FARM\n\nAddress: 1111 Purok 12, Bacao 2, General Trias, Cavite.\nWaze/Google Maps: Search for BOSSGUDO A.R.C. AQUA FARM.\nNearby Landmark: EPZA.\nContact Number: 09561241825.\nOwner: Jedd Angelo Navarro.",
+      "link": null,
+      "active": true,
+      "createdAt": "2026-11-16T11:40:11.688Z",
+      "updatedAt": "2026-11-29T13:39:25.330Z"
+    },
+    {
+      "question": "Do you offer after-sales support?",
+      "keywords": [
+        "after sales",
+        "after-sales",
+        "after sales support",
+        "support",
+        "aftercare",
+        "help after setup",
+        "problem with setup",
+        "maintenance"
+      ],
+      "answer": "Yes. BOSSGUDO A.R.C. AQUA FARM gives practical help after your pond setup is done. For after-sales concerns, call or text the owner at 0956 124 1825 or message us on our Facebook page.",
+      "link": null,
+      "active": true,
+      "createdAt": "2026-12-02T12:28:30.492Z",
+      "updatedAt": "2026-12-02T12:28:30.492Z"
+    },
+    {
+      "question": "Do you have promos this month?",
+      "keywords": [
+        "promo",
+        "promos",
+        "promotion",
+        "discount",
+        "sale",
+        "deal",
+        "offer this month",
+        "freebie"
+      ],
+      "answer": "Yes! We have a special MAAGANG PAMASKO DECEMBER CRAYFISH BREEDER PROMO! 🦞🎄\n\nLooking for quality Australian Redclaw Crayfish breeders? This is your chance to start or expand your breeding project!\n\n🔥 SPECIAL PROMO PRICE: ₱500 PER TRIO\n\nEach trio includes:\n• 2 Females + 1 Male (2F + 1M)\n• Size: 4–5 inches\n• Sexually mature breeder size\n• Ready to breed!\n\n📅 PROMO PERIOD: December 1–30, 2026\n\n📍 LOCATION: Bacao, General Trias, Cavite\n\n⚠️ LIMITED STOCKS: Only 30 trios available! Orders are on a first-come, first-served basis.\n\nDon't miss this opportunity to get your breeder trio at a special price!\n\n📩 To inquire or reserve your order, please send us a message through our Facebook page: BOSS GUDO A.R.C. AQUA FARM.",
+      "link": {
+        "label": "BOSS GUDO A.R.C. AQUA FARM.",
+        "href": "https://www.facebook.com/profile.php?id=61575088857931"
+      },
+      "active": true,
+      "createdAt": "2026-12-02T12:39:35.004Z",
+      "updatedAt": "2026-12-02T12:39:55.060Z"
+    },
+    {
+      "question": "Do you offer training?",
+      "keywords": [
+        "training",
+        "train",
+        "seminar",
+        "webinar",
+        "learn",
+        "teach",
+        "tutorial",
+        "beginner",
+        "guidance"
+      ],
+      "answer": "Yes. The farm offers training on the basics of raising Australian Red Claw crayfish and setting up suitable ponds.",
+      "link": null,
+      "active": true,
+      "createdAt": "2026-12-02T12:40:37.597Z",
+      "updatedAt": "2026-12-02T12:40:37.597Z"
+    },
+    {
+      "question": "What is Boss Gudo A.R.C. Aqua Farm?",
+      "keywords": [
+        "boss gudo",
+        "bossgudo",
+        "about",
+        "about the farm",
+        "who are you",
+        "aqua farm",
+        "business",
+        "company"
+      ],
+      "answer": "BOSSGUDO A.R.C. AQUA FARM is an Australian Red Claw crayfish farm in General Trias, Cavite. We supply Red Claw crayfish stock, provide pond setup assistance, train new and growing crayfish enthusiasts, and give after-sales support. The farm is a member of the Crayfish Organization of the Philippines, Inc. (COPI).",
+      "link": null,
+      "active": true,
+      "createdAt": "2026-12-02T12:41:00.009Z",
+      "updatedAt": "2026-12-02T12:41:00.009Z"
+    },
+    {
+      "question": "What does the business offer?",
+      "keywords": [
+        "offer",
+        "offers",
+        "services",
+        "products",
+        "what do you sell",
+        "what can you do",
+        "business offer"
+      ],
+      "answer": "We offer:\n\nCrayfish supply: Australian Red Claw craylings, juveniles, breeders and kilo orders\nPond setup assistance: pond packages, manufacturing, installation and custom pond design\nTraining: the basics of raising crayfish and setting up suitable ponds\nAfter-sales support: practical help after your setup is done\nYou can also book a farm visit on an available weekend.",
+      "link": null,
+      "active": true,
+      "createdAt": "2026-12-02T12:41:27.979Z",
+      "updatedAt": "2026-12-02T12:41:27.979Z"
+    },
+    {
+      "question": "How can I contact the owner?",
+      "keywords": [
+        "owner",
+        "reach owner",
+        "message owner",
+        "call",
+        "text",
+        "facebook",
+        "messenger",
+        "tiktok"
+      ],
+      "answer": "You can reach the owner, Jedd Angelo Navarro, by calling or texting 0956 124 1825, or by messaging BOSSGUDO A.R.C. AQUA FARM on Facebook.",
+      "link": {
+        "label": "BOSS GUDO A.R.C. AQUA FARM.",
+        "href": "https://www.facebook.com/profile.php?id=61575088857931"
+      },
+      "active": true,
+      "createdAt": "2026-12-02T12:42:02.685Z",
+      "updatedAt": "2026-12-02T12:42:02.685Z"
+    },
+    {
+      "question": "What is ARC (Australian Red Claw crayfish)?",
+      "keywords": [
+        "arc",
+        "red claw",
+        "redclaw",
+        "australian red claw",
+        "cherax",
+        "cherax quadricarinatus",
+        "what is arc",
+        "crayfish species"
+      ],
+      "answer": "ARC stands for Australian Red Claw (Cherax quadricarinatus), a freshwater crayfish named for the red patch on the claws of mature males. It is raised as a high-value food source and aquaculture product. Boss Gudo supplies Red Claw stock in several sizes, from craylings (1–2 inches) for growing out to breeders (3–5 inches) for your own ponds.",
+      "link": null,
+      "active": true,
+      "createdAt": "2026-12-02T12:42:26.455Z",
+      "updatedAt": "2026-12-02T12:42:26.455Z"
+    },
+    {
+      "question": "How do I book a pond installation?",
+      "keywords": [
+        "book installation",
+        "pond installation",
+        "installation",
+        "install",
+        "book a service",
+        "book pond",
+        "schedule installation",
+        "reserve"
+      ],
+      "answer": "Log in or create an account, then go to Bookings and choose Book a Service. Pick a pond package or Custom Pond Design, choose an available Saturday or Sunday, and enter your details. Then pay the 50% down payment through GCash and upload your receipt. Your booking is confirmed and your date is reserved as soon as you submit it.",
+      "link": {
+        "label": "Book now",
+        "href": "/booking"
+      },
+      "active": true,
+      "createdAt": "2026-12-02T12:42:59.062Z",
+      "updatedAt": "2026-12-02T12:42:59.062Z"
+    },
+    {
+      "question": "How do I book a farm visitation?",
+      "keywords": [
+        "farm visit",
+        "visitation",
+        "visit",
+        "book visit",
+        "schedule visit",
+        "tour",
+        "farm tour",
+        "see the farm"
+      ],
+      "answer": "Log in or create an account, then go to Bookings and choose Book a Visitation. Pick an available Saturday or Sunday, enter the number of visitors (1 to 5) and your details, then submit. Your visit is confirmed right away and the date is reserved for you.",
+      "link": {
+        "label": "Book now",
+        "href": "/booking"
+      },
+      "active": true,
+      "createdAt": "2026-12-02T12:43:44.983Z",
+      "updatedAt": "2026-12-02T12:43:44.983Z"
+    },
+    {
+      "question": "Do you require a down payment?",
+      "keywords": [
+        "down payment",
+        "downpayment",
+        "deposit",
+        "reservation fee",
+        "require payment",
+        "refundable",
+        "refund"
+      ],
+      "answer": "Yes, for service bookings such as pond packages and custom pond designs. You pay a 50% down payment through GCash when you submit the booking. Farm visits do not need a down payment. Please note that payments for a service booking, including the down payment, are non-refundable once the booking is submitted.",
+      "link": null,
+      "active": true,
+      "createdAt": "2026-12-02T12:44:02.247Z",
+      "updatedAt": "2026-12-02T12:44:02.247Z"
+    },
+    {
+      "question": "How much is the required down payment?",
+      "keywords": [
+        "down payment amount",
+        "50%",
+        "fifty percent",
+        "half",
+        "deposit amount",
+        "how much down payment",
+        "remaining balance",
+        "balance"
+      ],
+      "answer": "The down payment is 50% of your booking total: the package price, or the custom pond price for a Custom Pond Design. The exact amount is shown on the payment step before you pay. After the service is done, the owner adds any Lalamove delivery fee, and you pay the remaining balance from My Bookings.",
+      "link": null,
+      "active": true,
+      "createdAt": "2026-12-02T12:44:25.302Z",
+      "updatedAt": "2026-12-02T12:44:25.302Z"
+    },
+    {
+      "question": "What payment methods are accepted?",
+      "keywords": [
+        "payment method",
+        "payment methods",
+        "gcash",
+        "pay",
+        "mode of payment",
+        "cash",
+        "bank",
+        "card",
+        "qr code"
+      ],
+      "answer": "We accept GCash only.",
+      "link": null,
+      "active": true,
+      "createdAt": "2026-12-02T12:44:58.012Z",
+      "updatedAt": "2026-12-02T12:44:58.012Z"
+    },
+    {
+      "question": "I want to speak with the owner.",
+      "keywords": [
+        "speak with owner",
+        "talk to owner",
+        "speak to owner",
+        "talk to someone",
+        "human",
+        "real person",
+        "agent",
+        "owner"
+      ],
+      "answer": "Sure! You can talk to the owner, Jedd Angelo Navarro, by calling or texting 0956 124 1825, or by sending a message on our Facebook page. We'll get back to you as soon as we can.",
+      "link": {
+        "label": "BOSS GUDO A.R.C. AQUA FARM.",
+        "href": "https://www.facebook.com/profile.php?id=61575088857931"
+      },
+      "active": true,
+      "createdAt": "2026-12-02T12:45:33.170Z",
+      "updatedAt": "2026-12-02T12:45:33.170Z"
+    }
+  ]
+}

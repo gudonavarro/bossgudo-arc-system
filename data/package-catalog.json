@@ -1,0 +1,289 @@
+{
+  "currency": "PHP",
+  "customPondPricing": {
+    "name": "Custom Pond Design",
+    "ratePerSquareMetrePerLayer": 450,
+    "filtration": 1500,
+    "minLayers": 1,
+    "maxLayers": 3,
+    "minDimensionMetres": 1,
+    "maxDimensionMetres": 10
+  },
+  "packages": [
+    {
+      "code": "basic",
+      "name": "Basic",
+      "description": "Pond setup with Aerator",
+      "category": "PVC Setup",
+      "price": 3000,
+      "layers": "1 layer",
+      "dimensions": "5x2x1ft",
+      "inclusions": [
+        "- FREE Feeds",
+        "- FREE TRAINING"
+      ],
+      "featured": false,
+      "sortOrder": 3,
+      "status": "Active",
+      "hasImage": true,
+      "createdAt": "2026-11-19T11:28:37.860Z",
+      "updatedAt": "2026-11-30T09:33:41.915Z"
+    },
+    {
+      "code": "supreme",
+      "name": "Supreme",
+      "description": "Pond setup with Filtration System",
+      "category": "PVC Setup",
+      "price": 4250,
+      "layers": "1 layer",
+      "dimensions": "5x2x1ft",
+      "inclusions": [
+        "- FREE Hide",
+        "- FREE 2*Isolation Boxes",
+        "- FREE Siphon",
+        "- FREE Fishnet",
+        "- FREE Feeds",
+        "- FREE TRAINING"
+      ],
+      "featured": false,
+      "sortOrder": 4,
+      "status": "Active",
+      "hasImage": false,
+      "createdAt": "2026-11-20T02:53:02.600Z",
+      "updatedAt": "2026-11-30T09:33:46.170Z"
+    },
+    {
+      "code": "basic-pvc-setup",
+      "name": "Basic",
+      "description": "Pond setup with Aerator",
+      "category": "PVC Setup",
+      "price": 3500,
+      "layers": "1 layer",
+      "dimensions": "5x3x1ft",
+      "inclusions": [
+        "- FREE Feeds",
+        "- FREE TRAINING"
+      ],
+      "featured": false,
+      "sortOrder": 5,
+      "status": "Active",
+      "hasImage": false,
+      "createdAt": "2026-11-20T02:55:20.403Z",
+      "updatedAt": "2026-11-30T09:33:50.326Z"
+    },
+    {
+      "code": "supreme-pvc-setup",
+      "name": "Supreme",
+      "description": "Pond setup with Filtration System",
+      "category": "PVC Setup",
+      "price": 4750,
+      "layers": "1 layer",
+      "dimensions": "5x3x1ft",
+      "inclusions": [
+        "- FREE Hide",
+        "- FREE 2*Isolation Boxes",
+        "- FREE Siphon",
+        "- FREE Fishnet",
+        "- FREE Feeds",
+        "- FREE TRAINING"
+      ],
+      "featured": false,
+      "sortOrder": 6,
+      "status": "Active",
+      "hasImage": false,
+      "createdAt": "2026-11-20T03:25:25.924Z",
+      "updatedAt": "2026-11-30T09:33:56.202Z"
+    },
+    {
+      "code": "basic-pvc-setup-2",
+      "name": "Basic",
+      "description": "Pond setup with Aerator",
+      "category": "PVC Setup",
+      "price": 5500,
+      "layers": "1 layer",
+      "dimensions": "8x4x1ft",
+      "inclusions": [
+        "- FREE Feeds",
+        "- FREE TRAINING"
+      ],
+      "featured": false,
+      "sortOrder": 7,
+      "status": "Active",
+      "hasImage": true,
+      "createdAt": "2026-11-20T03:26:01.730Z",
+      "updatedAt": "2026-11-30T09:34:00.471Z"
+    },
+    {
+      "code": "supreme-pvc-setup-2",
+      "name": "Supreme",
+      "description": "Pond setup with Filtration System",
+      "category": "PVC Setup",
+      "price": 7250,
+      "layers": "1 layer",
+      "dimensions": "8x4x1ft",
+      "inclusions": [
+        "- FREE Hide",
+        "- FREE 3*Isolation Boxes",
+        "- FREE Siphon",
+        "- FREE Fishnet",
+        "- FREE Feeds",
+        "- FREE TRAINING"
+      ],
+      "featured": false,
+      "sortOrder": 8,
+      "status": "Active",
+      "hasImage": true,
+      "createdAt": "2026-11-20T03:26:37.009Z",
+      "updatedAt": "2026-11-30T09:34:04.181Z"
+    },
+    {
+      "code": "basic-2",
+      "name": "Basic",
+      "description": "Pond setup with Aerator",
+      "category": "Slotted Angle Bar Setup",
+      "price": 10000,
+      "layers": "2 layers",
+      "dimensions": "5x2x1ft",
+      "inclusions": [
+        "- FREE Feeds",
+        "- FREE TRAINING"
+      ],
+      "featured": false,
+      "sortOrder": 9,
+      "status": "Active",
+      "hasImage": false,
+      "createdAt": "2026-11-30T09:08:37.446Z",
+      "updatedAt": "2026-11-30T09:20:03.875Z"
+    },
+    {
+      "code": "supreme-2",
+      "name": "Supreme",
+      "description": "Pond setup with Filtration System",
+      "category": "Slotted Angle Bar Setup",
+      "price": 13000,
+      "layers": "2 layers",
+      "dimensions": "5x2x1ft",
+      "inclusions": [
+        "- FREE Hide",
+        "- FREE 10*Isolation Boxes",
+        "- FREE Siphon",
+        "- FREE Fishnet",
+        "- FREE Feeds",
+        "- FREE TRAINING"
+      ],
+      "featured": false,
+      "sortOrder": 10,
+      "status": "Active",
+      "hasImage": true,
+      "createdAt": "2026-11-30T09:19:40.515Z",
+      "updatedAt": "2026-11-30T09:19:41.281Z"
+    },
+    {
+      "code": "basic-3",
+      "name": "Basic",
+      "description": "Pond setup with Aerator",
+      "category": "Slotted Angle Bar Setup",
+      "price": 11000,
+      "layers": "2 layers",
+      "dimensions": "5x3x1ft",
+      "inclusions": [
+        "- FREE Feeds",
+        "- FREE TRAINING"
+      ],
+      "featured": false,
+      "sortOrder": 11,
+      "status": "Active",
+      "hasImage": false,
+      "createdAt": "2026-11-30T09:20:51.958Z",
+      "updatedAt": "2026-11-30T09:20:51.958Z"
+    },
+    {
+      "code": "supreme-3",
+      "name": "Supreme",
+      "description": "Pond setup with Filtration System",
+      "category": "Slotted Angle Bar Setup",
+      "price": 14000,
+      "layers": "2 layers",
+      "dimensions": "5x3x1ft",
+      "inclusions": [
+        "- FREE Hide",
+        "- FREE 10*Isolation Boxes",
+        "- FREE Siphon",
+        "- FREE Fishnet",
+        "- FREE Feeds",
+        "- FREE TRAINING"
+      ],
+      "featured": false,
+      "sortOrder": 12,
+      "status": "Active",
+      "hasImage": true,
+      "createdAt": "2026-11-30T09:23:18.054Z",
+      "updatedAt": "2026-11-30T09:23:19.005Z"
+    },
+    {
+      "code": "basic-4",
+      "name": "Basic",
+      "description": "Pond setup with Aerator",
+      "category": "Slotted Angle Bar Setup",
+      "price": 15500,
+      "layers": "2 layers",
+      "dimensions": "8x4x1ft",
+      "inclusions": [
+        "- FREE Feeds",
+        "- FREE TRAINING"
+      ],
+      "featured": false,
+      "sortOrder": 13,
+      "status": "Active",
+      "hasImage": false,
+      "createdAt": "2026-11-30T09:23:59.077Z",
+      "updatedAt": "2026-11-30T09:23:59.077Z"
+    },
+    {
+      "code": "supreme-4",
+      "name": "Supreme",
+      "description": "Pond setup with Filtration System",
+      "category": "Slotted Angle Bar Setup",
+      "price": 18500,
+      "layers": "2 layers",
+      "dimensions": "8x4x1ft",
+      "inclusions": [
+        "- FREE Hide",
+        "- FREE 10*Isolation Boxes",
+        "- FREE Siphon",
+        "- FREE Fishnet",
+        "- FREE Feeds",
+        "- FREE TRAINING"
+      ],
+      "featured": false,
+      "sortOrder": 14,
+      "status": "Active",
+      "hasImage": false,
+      "createdAt": "2026-11-30T09:24:32.530Z",
+      "updatedAt": "2026-11-30T09:24:32.530Z"
+    },
+    {
+      "code": "supreme-5",
+      "name": "Supreme",
+      "description": "Pond setup with Filtration System",
+      "category": "Slotted Angle Bar Setup",
+      "price": 22000,
+      "layers": "2 layers",
+      "dimensions": "8x4x1ft",
+      "inclusions": [
+        "- FREE Hide",
+        "- FREE 15*Isolation Boxes",
+        "- FREE Siphon",
+        "- FREE Fishnet",
+        "- FREE Feeds",
+        "- FREE TRAINING"
+      ],
+      "featured": false,
+      "sortOrder": 15,
+      "status": "Active",
+      "hasImage": false,
+      "createdAt": "2026-11-30T09:25:36.048Z",
+      "updatedAt": "2026-11-30T09:25:36.048Z"
+    }
+  ]
+}
