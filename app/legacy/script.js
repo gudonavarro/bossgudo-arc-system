@@ -2589,12 +2589,13 @@ function admin() {
     ["bookings", "Package Bookings", c.bookings, "clipboard-list"],
     ["payments", "Payments", c.payments, "wallet"],
     ["visits", "Visitations", 0, "trees"],
-    ["special", "Special-Date Requests", c.special, "calendar-plus"],
+    ["special", "Special-Date Requests", c.special, "calendar-plus", true], // hidden from sidebar
     ["g", "Schedule"],
     ["calendar", "Calendar Controls", 0, "calendar-days"],
-    ["g", "Catalog & Content"],
-    ["catalog", "Package Catalog", 0, "package"],
-    ["faqs", "Assistant FAQs", 0, "message-square-text"],
+    // Hidden from the sidebar; the API-backed views remain available for later restoration.
+    ["g", "Catalog & Content", 0, "", true],
+    ["catalog", "Package Catalog", 0, "package", true],
+    ["faqs", "Assistant FAQs", 0, "message-square-text", true],
     ["g", "People & Money"],
     ["customers", "Customers", 0, "users"],
     ["sales", "Sales Records", 0, "chart-column"],
@@ -2653,6 +2654,7 @@ function openAdminTab(tab) {
   window.scrollTo({ top: 0 });
 }
 function adminTabMarkup(tab) {
+  if (tab[4]) return ""; // hidden tab: view still works, just not listed in the sidebar
   if (tab[0] === "g") return `<li class="menu-title mt-3 first:mt-0">${tab[1]}</li>`;
   const active = adminTab === tab[0];
   const countMarkup = tab[2] ? `<span class="badge badge-sm badge-warning ml-auto">${tab[2]}</span>` : "";
