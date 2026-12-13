@@ -159,6 +159,29 @@ test("one shared word out of two is not enough for an answer", () => {
   assert.equal(findBestFaqMatch("Can I visit the farm?", faqs), visitFaq);
 });
 
+test("a price question is answered only by an FAQ about prices", () => {
+  const arcFaq = {
+    _id: "faq-arc",
+    question: "What is ARC (Australian Red Claw crayfish)?",
+    keywords: ["arc", "red claw", "crayfish species"],
+    answer: "ARC answer.",
+    active: true,
+  };
+  // Without a price list, price questions get the default reply.
+  for (const message of ["how much crayfish", "Magkano po ang crayfish?", "crayfish price"]) {
+    assert.deepEqual(getChatbotResponse(message, [arcFaq]), {
+      matched: false,
+      answer: FALLBACK_ANSWER,
+      highlight: { ...FALLBACK_CONTACT },
+    }, message);
+  }
+  assert.equal(findBestFaqMatch("What is crayfish?", [arcFaq]), arcFaq);
+
+  // With one, they get it.
+  assert.equal(findBestFaqMatch("how much crayfish", [arcFaq, pricingFaq]), pricingFaq);
+  assert.equal(findBestFaqMatch("How much is the pond setup?", [arcFaq, setupFaq]), setupFaq);
+});
+
 test("a tie goes to the FAQ that covers more of the question, then shares more words", () => {
   const arcFaq = {
     _id: "faq-arc",

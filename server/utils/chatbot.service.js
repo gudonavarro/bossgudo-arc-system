@@ -257,6 +257,43 @@ function getKeywordScore(messageWords, messagePhrase, keywords) {
   return Math.max(phraseScore, wordScore);
 }
 
+/**
+ * Words that ask how much something costs. "how much", "price", "cost" and
+ * "magkano" are generic words that never match a topic on their own, so the
+ * price question is detected here instead.
+ */
+const PRICE_WORDS = new Set([
+  "amount",
+  "cost",
+  "costs",
+  "fee",
+  "fees",
+  "halaga",
+  "magkano",
+  "presyo",
+  "price",
+  "prices",
+  "pricing",
+  "rate",
+  "rates",
+]);
+
+/** Whether normalized text asks about price ("how much", "price", "magkano"…). */
+function asksAboutPrice(normalizedText) {
+  return (
+    containsWholePhrase(normalizedText, "how much") ||
+    normalizedText.split(" ").some((word) => PRICE_WORDS.has(word))
+  );
+}
+
+/** Whether an FAQ's question or keywords are about price. */
+function faqIsAboutPrice(faq) {
+  const keywords = Array.isArray(faq.keywords) ? faq.keywords : [];
+  return [faq.question, ...keywords].some(
+    (text) => typeof text === "string" && asksAboutPrice(normalizeChatMessage(text)),
+  );
+}
+
 function scoreFaqMatch(message, faq) {
   if (faq.active === false || typeof faq.question !== "string") {
     return 0;
@@ -270,6 +307,12 @@ function scoreFaqMatch(message, faq) {
   }
   if (normalizedMessage === normalizedQuestion) {
     return 100;
+  }
+
+  // A price question is answered only by an FAQ about prices: with no price
+  // list saved, "How much crayfish?" must not get the ARC description.
+  if (asksAboutPrice(normalizedMessage) && !faqIsAboutPrice(faq)) {
+    return 0;
   }
 
   const messagePhrase = messageWords.join(" ");
