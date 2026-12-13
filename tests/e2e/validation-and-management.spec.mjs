@@ -47,7 +47,8 @@ const EXTRA_PACKAGE = Object.freeze({
   description: "A temporary package added by the automated tests.",
 });
 
-const FALLBACK_START = "Sorry, I couldn't find an exact answer to your question.";
+const NO_ANSWER_START = "Sorry, I don't have enough information to answer that question.";
+const UNRELATED_START = "I'm sorry, but I can only assist with inquiries related to BossGudo A.R.C. Aqua Farm";
 const REJECTION_REASON = "Reference number not found in GCash history.";
 
 // A valid 1×1 PNG, uploaded as the GCash receipt.
@@ -279,10 +280,15 @@ test("TC-CUS-17 The booking form refuses each missing step, then saves the booki
   await expect(card.getByText("Payment: Verification Pending")).toBeVisible();
 });
 
-test("TC-CUS-18 The chatbot gives its standard reply to a question it has no answer for", async () => {
-  const body = await askAssistant(customer, "Can I pay with cryptocurrency coins?");
-  await expect(body).toContainText(FALLBACK_START);
-  await expect(body.getByRole("link", { name: /Boss Gudo A\.R\.C\. Aqua Farm/ })).toBeVisible();
+test("TC-CUS-18 The chatbot says when it has no answer, or when a question is not about the farm", async () => {
+  // About the farm, but no FAQ covers it.
+  let body = await askAssistant(customer, "Can I pay with cryptocurrency coins?");
+  await expect(body).toContainText(NO_ANSWER_START);
+  await expect(body.getByRole("link", { name: /BossGudo team/ })).toBeVisible();
+
+  // Not about the farm.
+  body = await askAssistant(customer, "What is the capital of Japan?");
+  await expect(body).toContainText(UNRELATED_START);
 });
 
 /* ----- Admin: access ----- */
@@ -440,7 +446,7 @@ test("TC-ADM-17 An edited FAQ is used right away; a deactivated FAQ is not used"
   const result = await testAssistant(owner, HOLIDAY_FAQ.customerQuestion);
   await expect(result).toContainText("No active FAQ matched");
   const chatAfter = await askAssistant(customer, HOLIDAY_FAQ.customerQuestion);
-  await expect(chatAfter).toContainText(FALLBACK_START);
+  await expect(chatAfter).toContainText(NO_ANSWER_START);
   await expect(chatAfter).not.toContainText(HOLIDAY_FAQ.editedAnswer);
 });
 

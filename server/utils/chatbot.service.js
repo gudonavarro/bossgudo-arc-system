@@ -1,5 +1,3 @@
-const FALLBACK_ANSWER =
-  "Sorry, I couldn't find an exact answer to your question. You may try rephrasing your inquiry or contact Boss Gudo A.R.C. Aqua Farm directly for further assistance.";
 const MINIMUM_MATCH_SCORE = 25;
 /**
  * Share of the question's meaningful words that an FAQ's keywords or question
@@ -9,15 +7,183 @@ const MINIMUM_MATCH_SCORE = 25;
  * do crayfish eat?" or "Is it raining at the farm?" get the default reply.
  */
 const MINIMUM_WORD_COVERAGE = 0.6;
+/** The farm's Facebook page, the same page as FARM.facebook in app/utils/site.ts. */
+const FARM_FACEBOOK_URL = "https://www.facebook.com/profile.php?id=61575088857931";
+
 /**
- * In the fallback reply, the farm name links to the farm's Facebook page
- * (the same page as FARM.facebook in app/utils/site.ts). The chat window
- * highlights this text inside the answer and opens the link in a new tab.
+ * Replies when no FAQ answers the question, by reason. A highlight is part of
+ * the answer that the chat window shows as a link opening in a new tab.
  */
-const FALLBACK_CONTACT = Object.freeze({
-  text: "Boss Gudo A.R.C. Aqua Farm",
-  href: "https://www.facebook.com/profile.php?id=61575088857931",
+const FALLBACK_REPLIES = Object.freeze({
+  /** Nothing to go on: a greeting, a lone "how much?" or random letters. */
+  unclear: Object.freeze({
+    answer:
+      "Sorry, I didn't quite understand your question. Could you please rephrase it? You can ask about our crayfish, pond setups, bookings, payments, or farm visits.",
+  }),
+  /** Things only the owner can promise, such as delivery, discounts or stock. */
+  "needs-owner": Object.freeze({
+    answer:
+      "That needs the owner's confirmation. Please message the owner of BossGudo A.R.C. Aqua Farm so they can check it for you.",
+    highlight: Object.freeze({ text: "message the owner", href: FARM_FACEBOOK_URL }),
+  }),
+  /** About the farm or its business, but no FAQ covers it. */
+  "no-answer": Object.freeze({
+    answer:
+      "Sorry, I don't have enough information to answer that question. You may contact the BossGudo team for further assistance.",
+    highlight: Object.freeze({ text: "BossGudo team", href: FARM_FACEBOOK_URL }),
+  }),
+  /** Not about the farm at all. */
+  unrelated: Object.freeze({
+    answer:
+      "I'm sorry, but I can only assist with inquiries related to BossGudo A.R.C. Aqua Farm, including our products, services, bookings, and farm information.",
+  }),
 });
+
+/**
+ * Words that show a question is about the farm, its crayfish, ponds,
+ * services, bookings or payments. They decide between the "no-answer" and
+ * "unrelated" replies only; they never make an FAQ match.
+ */
+const FARM_TOPIC_WORDS = new Set([
+  "aeration",
+  "aerator",
+  "aqua",
+  "aquaculture",
+  "aquarium",
+  "arc",
+  "bangus",
+  "bank",
+  "berried",
+  "book",
+  "booking",
+  "bookings",
+  "boss",
+  "bossgudo",
+  "breed",
+  "breeder",
+  "breeders",
+  "breeding",
+  "card",
+  "cash",
+  "cherax",
+  "claw",
+  "closed",
+  "crayfish",
+  "crayfishes",
+  "crayling",
+  "craylings",
+  "deposit",
+  "downpayment",
+  "farm",
+  "farms",
+  "feed",
+  "feeding",
+  "feeds",
+  "filter",
+  "filtration",
+  "fingerlings",
+  "fish",
+  "gcash",
+  "gudo",
+  "harvest",
+  "hatchery",
+  "hipon",
+  "hours",
+  "install",
+  "installation",
+  "juvenile",
+  "juveniles",
+  "larvae",
+  "liner",
+  "lobster",
+  "lobsters",
+  "mating",
+  "maya",
+  "molt",
+  "molting",
+  "open",
+  "opening",
+  "order",
+  "orders",
+  "owner",
+  "package",
+  "packages",
+  "pay",
+  "paymaya",
+  "payment",
+  "payments",
+  "paypal",
+  "pond",
+  "ponds",
+  "prawn",
+  "prawns",
+  "promo",
+  "promos",
+  "pump",
+  "pvc",
+  "quadricarinatus",
+  "receipt",
+  "redclaw",
+  "reservation",
+  "schedule",
+  "seminar",
+  "setup",
+  "setups",
+  "shop",
+  "shrimp",
+  "tank",
+  "tanks",
+  "tarpaulin",
+  "tilapia",
+  "tour",
+  "training",
+  "ulang",
+  "visit",
+  "visitation",
+  "visits",
+]);
+
+/**
+ * Words for requests only the owner can confirm. Asked without a matching
+ * FAQ, they get the "needs-owner" reply.
+ */
+const OWNER_CONFIRMATION_WORDS = new Set([
+  "availability",
+  "available",
+  "bulk",
+  "cancel",
+  "cancellation",
+  "custom",
+  "customize",
+  "customized",
+  "deliver",
+  "delivers",
+  "delivery",
+  "discount",
+  "discounts",
+  "installment",
+  "negotiable",
+  "negotiate",
+  "pickup",
+  "refund",
+  "refunds",
+  "reschedule",
+  "rush",
+  "ship",
+  "shipping",
+  "stock",
+  "stocks",
+  "tawad",
+  "wholesale",
+]);
+
+/**
+ * Words almost every question about the farm uses ("your farm", "Boss
+ * Gudo"). They still match keywords such as "farm visit", but they do not
+ * count as part of the topic when checking how much of a question an FAQ
+ * covers, so "Can you deliver to my farm?" is judged on "deliver".
+ */
+const CONTEXT_WORDS = new Set(["aqua", "boss", "bossgudo", "farm", "farms", "gudo"]);
 
 /**
  * Words that say nothing about the topic: question words, greetings and
@@ -26,6 +192,7 @@ const FALLBACK_CONTACT = Object.freeze({
  */
 const GENERIC_WORDS = new Set([
   "a",
+  "afternoon",
   "akin",
   "ako",
   "am",
@@ -47,10 +214,14 @@ const GENERIC_WORDS = new Set([
   "did",
   "do",
   "does",
+  "evening",
   "for",
   "from",
+  "gabi",
   "get",
   "good",
+  "greetings",
+  "hapon",
   "has",
   "have",
   "hello",
@@ -73,11 +244,13 @@ const GENERIC_WORDS = new Set([
   "like",
   "ma",
   "maam",
+  "magandang",
   "magkano",
   "mam",
   "me",
   "meron",
   "mo",
+  "morning",
   "much",
   "my",
   "naman",
@@ -112,6 +285,7 @@ const GENERIC_WORDS = new Set([
   "there",
   "this",
   "to",
+  "umaga",
   "us",
   "want",
   "was",
@@ -176,12 +350,15 @@ function isPluralOf(word, keywordWord) {
   );
 }
 
-/** "crayfi" for the keyword "crayfish", or the other way round. */
+/**
+ * "crayfi" for the keyword "crayfish", or the other way round. Only the start
+ * of a word counts, so "allocation" does not match "location".
+ */
 function isPartialOf(word, keywordWord) {
   return (
     keywordWord.length >= 5 &&
     word.length >= 5 &&
-    (word.includes(keywordWord) || keywordWord.includes(word))
+    (word.startsWith(keywordWord) || keywordWord.startsWith(word))
   );
 }
 
@@ -203,8 +380,9 @@ function getKeywordWordMatch(messageWords, keywordWord) {
 }
 
 /**
- * The share of the message's distinct meaningful words that appear in the
- * FAQ's keywords or question.
+ * The share of the message's distinct topic words that appear in the FAQ's
+ * keywords or question. Context words such as "farm" are left out, unless the
+ * message has nothing else.
  */
 function getWordCoverage(messageWords, faq) {
   const faqWords = new Set(getMeaningfulWords(faq.question));
@@ -212,7 +390,9 @@ function getWordCoverage(messageWords, faq) {
     if (typeof keyword !== "string") continue;
     for (const word of getMeaningfulWords(keyword)) faqWords.add(word);
   }
-  const distinctWords = [...new Set(messageWords)];
+  const allWords = [...new Set(messageWords)];
+  const topicWords = allWords.filter((word) => !CONTEXT_WORDS.has(word));
+  const distinctWords = topicWords.length > 0 ? topicWords : allWords;
   const covered = distinctWords.filter((word) =>
     [...faqWords].some((faqWord) => compareWords(word, faqWord) !== ""),
   );
@@ -383,14 +563,45 @@ export function findBestFaqMatch(message, faqs) {
     .map(({ faq }) => faq)[0] ?? null;
 }
 
+/** A word that cannot be a real word: no vowel, or five consonants in a row. */
+function looksLikeGibberish(word) {
+  return !/[aeiouy]/.test(word) || /[bcdfghjklmnpqrstvwxz]{5}/.test(word);
+}
+
+/**
+ * Why no FAQ answered the message, which picks the reply:
+ * "unclear", "needs-owner", "no-answer" or "unrelated".
+ */
+export function classifyUnansweredMessage(message) {
+  const words = typeof message === "string" ? getMeaningfulWords(message) : [];
+  const letterWords = words.filter((word) => /\p{L}/u.test(word));
+  if (letterWords.length === 0 || letterWords.every(looksLikeGibberish)) {
+    return "unclear";
+  }
+  if (words.some((word) => OWNER_CONFIRMATION_WORDS.has(word))) {
+    return "needs-owner";
+  }
+  if (words.some((word) => FARM_TOPIC_WORDS.has(word))) {
+    return "no-answer";
+  }
+  return "unrelated";
+}
+
+function getFallbackResponse(message) {
+  const reason = classifyUnansweredMessage(message);
+  const { answer, highlight } = FALLBACK_REPLIES[reason];
+  return {
+    matched: false,
+    reason,
+    answer,
+    ...(highlight ? { highlight: { ...highlight } } : {}),
+  };
+}
+
 export function getChatbotResponse(message, faqs) {
   const matchedFaq = findBestFaqMatch(message, faqs);
   if (!matchedFaq || typeof matchedFaq.answer !== "string") {
-    return {
-      matched: false,
-      answer: FALLBACK_ANSWER,
-      highlight: { ...FALLBACK_CONTACT },
-    };
+    return getFallbackResponse(message);
   }
   const response = {
     matched: true,
@@ -410,4 +621,4 @@ export function getChatbotResponse(message, faqs) {
   return response;
 }
 
-export { FALLBACK_ANSWER, FALLBACK_CONTACT, MINIMUM_MATCH_SCORE, MINIMUM_WORD_COVERAGE };
+export { FALLBACK_REPLIES, MINIMUM_MATCH_SCORE, MINIMUM_WORD_COVERAGE };
