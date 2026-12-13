@@ -40,7 +40,7 @@
         <div id="chatBody" class="min-h-48 flex-1 space-y-1 overflow-y-auto bg-base-200 p-4" aria-live="polite">
           <div class="chat chat-start">
             <div class="chat-bubble bg-base-100 text-sm text-base-content">
-              Hi! Ask me about crayfish prices and other topics covered by the farm FAQs.
+              Hi! Ask me about our Red Claw crayfish, pond setups, bookings, payments, or farm visits.
             </div>
           </div>
         </div>
@@ -50,7 +50,7 @@
           <input
             id="chatText"
             class="input input-sm h-10 flex-1"
-            placeholder="Ask about crayfish prices…"
+            placeholder="Ask about setups, bookings or visits…"
             maxlength="1000"
             autocomplete="off"
             required
