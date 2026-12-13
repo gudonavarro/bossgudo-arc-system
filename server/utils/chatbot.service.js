@@ -2,6 +2,12 @@ const FALLBACK_ANSWER =
   "Sorry, I couldn't find an exact answer to your question. You may try rephrasing your inquiry or contact Boss Gudo A.R.C. Aqua Farm directly for further assistance.";
 const MINIMUM_MATCH_SCORE = 25;
 /**
+ * Share of the question's meaningful words that an FAQ's keywords or question
+ * must cover. Without it, one shared word was enough: "What is the difference
+ * of crayfish and shark?" got the ARC answer just because it says "crayfish".
+ */
+const MINIMUM_WORD_COVERAGE = 0.5;
+/**
  * In the fallback reply, the farm name links to the farm's Facebook page
  * (the same page as FARM.facebook in app/utils/site.ts). The chat window
  * highlights this text inside the answer and opens the link in a new tab.
@@ -11,28 +17,63 @@ const FALLBACK_CONTACT = Object.freeze({
   href: "https://www.facebook.com/profile.php?id=61575088857931",
 });
 
+/**
+ * Words that say nothing about the topic: question words, greetings and
+ * filler. They are ignored both in matching and when counting how much of a
+ * question an FAQ covers.
+ */
 const GENERIC_WORDS = new Set([
   "a",
   "an",
   "and",
+  "ang",
   "are",
+  "at",
+  "ba",
+  "be",
+  "by",
   "can",
   "cost",
+  "costs",
+  "could",
+  "did",
   "do",
+  "does",
   "for",
+  "from",
+  "good",
+  "hello",
+  "hey",
+  "hi",
   "how",
   "i",
+  "if",
+  "im",
   "in",
   "is",
   "it",
+  "just",
   "me",
   "much",
+  "my",
   "of",
   "on",
   "or",
+  "our",
+  "please",
+  "pls",
+  "po",
   "price",
+  "prices",
+  "tell",
+  "thank",
+  "thanks",
+  "that",
   "the",
+  "this",
   "to",
+  "us",
+  "we",
   "what",
   "when",
   "where",
@@ -40,6 +81,7 @@ const GENERIC_WORDS = new Set([
   "who",
   "why",
   "with",
+  "would",
   "you",
   "your",
 ]);
@@ -78,37 +120,58 @@ function containsWholePhrase(message, phrase) {
   );
 }
 
-function matchesPluralKeyword(messageWords, keywordWord) {
-  if (keywordWord.length < 4) return false;
-  return messageWords.some(
-    (word) =>
-      word.length > keywordWord.length &&
-      word.length <= keywordWord.length + 2 &&
-      word.startsWith(keywordWord) &&
-      word.endsWith("s"),
+/** "juveniles" for the keyword "juvenile". */
+function isPluralOf(word, keywordWord) {
+  return (
+    keywordWord.length >= 4 &&
+    word.length > keywordWord.length &&
+    word.length <= keywordWord.length + 2 &&
+    word.startsWith(keywordWord) &&
+    word.endsWith("s")
   );
 }
 
-function matchesPartialKeyword(messageWords, keywordWord) {
-  if (keywordWord.length < 5) return false;
-  return messageWords.some(
-    (word) =>
-      word.length >= 5 &&
-      (word.includes(keywordWord) || keywordWord.includes(word)),
+/** "crayfi" for the keyword "crayfish", or the other way round. */
+function isPartialOf(word, keywordWord) {
+  return (
+    keywordWord.length >= 5 &&
+    word.length >= 5 &&
+    (word.includes(keywordWord) || keywordWord.includes(word))
   );
+}
+
+/** How one message word matches one keyword word: "exact", "partial" or "". */
+function compareWords(word, keywordWord) {
+  if (word === keywordWord || isPluralOf(word, keywordWord)) return "exact";
+  if (isPartialOf(word, keywordWord)) return "partial";
+  return "";
 }
 
 function getKeywordWordMatch(messageWords, keywordWord) {
-  if (
-    messageWords.includes(keywordWord) ||
-    matchesPluralKeyword(messageWords, keywordWord)
-  ) {
-    return "exact";
+  let match = "";
+  for (const word of messageWords) {
+    const wordMatch = compareWords(word, keywordWord);
+    if (wordMatch === "exact") return "exact";
+    if (wordMatch) match = wordMatch;
   }
-  if (matchesPartialKeyword(messageWords, keywordWord)) {
-    return "partial";
+  return match;
+}
+
+/**
+ * The share of the message's distinct meaningful words that appear in the
+ * FAQ's keywords or question.
+ */
+function getWordCoverage(messageWords, faq) {
+  const faqWords = new Set(getMeaningfulWords(faq.question));
+  for (const keyword of Array.isArray(faq.keywords) ? faq.keywords : []) {
+    if (typeof keyword !== "string") continue;
+    for (const word of getMeaningfulWords(keyword)) faqWords.add(word);
   }
-  return "";
+  const distinctWords = [...new Set(messageWords)];
+  const covered = distinctWords.filter((word) =>
+    [...faqWords].some((faqWord) => compareWords(word, faqWord) !== ""),
+  );
+  return covered.length / distinctWords.length;
 }
 
 function getExactKeywordScore(matchedWords) {
@@ -167,16 +230,18 @@ function scoreFaqMatch(message, faq) {
   const messagePhrase = messageWords.join(" ");
   const questionWords = getMeaningfulWords(faq.question);
   const questionPhrase = normalizeChatMessage(faq.question);
-  let score = getKeywordScore(messageWords, messagePhrase, faq.keywords);
+  const score = getKeywordScore(messageWords, messagePhrase, faq.keywords);
 
   if (
     questionWords.length > 0 &&
     containsWholePhrase(normalizedMessage, questionPhrase)
   ) {
-    score = Math.max(score, 80);
+    return Math.max(score, 80);
   }
 
-  return score;
+  // Shared keywords are not enough when most of the question is about
+  // something the FAQ does not cover.
+  return getWordCoverage(messageWords, faq) >= MINIMUM_WORD_COVERAGE ? score : 0;
 }
 
 export function findBestFaqMatch(message, faqs) {
@@ -227,4 +292,4 @@ export function getChatbotResponse(message, faqs) {
   return response;
 }
 
-export { FALLBACK_ANSWER, FALLBACK_CONTACT, MINIMUM_MATCH_SCORE };
+export { FALLBACK_ANSWER, FALLBACK_CONTACT, MINIMUM_MATCH_SCORE, MINIMUM_WORD_COVERAGE };
