@@ -105,6 +105,32 @@ test("does not match generic-only or unrelated messages", () => {
   assert.equal(findBestFaqMatch("How much?", [genericQuestionFaq]), null);
 });
 
+test("gives the default reply when most of the question is not covered by an FAQ", () => {
+  const arcFaq = {
+    _id: "faq-arc",
+    question: "What is ARC (Australian Red Claw crayfish)?",
+    keywords: ["arc", "red claw", "redclaw", "australian red claw", "crayfish species"],
+    answer: "ARC stands for Australian Red Claw.",
+    active: true,
+  };
+  const faqs = [pricingFaq, arcFaq, setupFaq, contactFaq];
+  for (const message of [
+    "What is the difference of crayfish and shark?",
+    "Can crayfish live with goldfish and turtles?",
+    "Do you sell sharks or tuna?",
+  ]) {
+    assert.deepEqual(getChatbotResponse(message, faqs), {
+      matched: false,
+      answer: FALLBACK_ANSWER,
+      highlight: { ...FALLBACK_CONTACT },
+    }, message);
+  }
+
+  // Questions the FAQs do cover still get their answers.
+  assert.equal(findBestFaqMatch("What is red claw crayfish?", faqs), arcFaq);
+  assert.equal(findBestFaqMatch("Hello, how much is the crayfish po?", faqs), pricingFaq);
+});
+
 test("uses partial meaningful words only alongside enough matching evidence", () => {
   const faq = {
     _id: "faq-partial",
