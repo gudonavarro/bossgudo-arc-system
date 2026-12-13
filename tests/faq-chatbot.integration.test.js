@@ -19,7 +19,7 @@ const jiti = createJiti(__filename);
 const { getFaqModel } = jiti("../server/models/faq.js");
 const { createFaqRouter } = jiti("../server/utils/faq-router.js");
 const { createChatbotMessageHandler } = jiti("../server/api/chatbot/message.post.js");
-const { FALLBACK_ANSWER } = jiti("../server/utils/chatbot.service.js");
+const { FALLBACK_REPLIES } = jiti("../server/utils/chatbot.service.js");
 
 const uri = process.env.MONGODB_TEST_URI;
 const skip = uri ? false : "set MONGODB_TEST_URI to run against a real MongoDB";
@@ -112,7 +112,8 @@ test("admin FAQ changes reach the chatbot through MongoDB", { skip }, async (t) 
     await admin("patch", `/${faqId}`).send({ active: false }).expect(200);
     const inactive = await ask("How does shipping work?");
     assert.equal(inactive.matched, false);
-    assert.equal(inactive.answer, FALLBACK_ANSWER);
+    // Shipping is for the owner to confirm when no FAQ answers it.
+    assert.equal(inactive.answer, FALLBACK_REPLIES["needs-owner"].answer);
     const filtered = await admin("get", "?status=inactive").expect(200);
     assert.deepEqual(filtered.body.faqs.map((faq) => String(faq._id)), [faqId]);
     assert.deepEqual(filtered.body.counts, { total: 2, active: 1, inactive: 1 });

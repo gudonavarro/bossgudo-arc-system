@@ -139,17 +139,31 @@ test("returns stored contact and location details from an active FAQ", async () 
 
 test("returns the prescribed fallback without exposing FAQ data", async () => {
   const { handler } = createHandler([]);
-  const response = await handler({ body: { message: "How much?" } });
+  const response = await handler({ body: { message: "What do crayfish eat?" } });
 
   assert.deepEqual(response, {
     success: true,
     matched: false,
+    reason: "no-answer",
     answer:
-      "Sorry, I couldn't find an exact answer to your question. You may try rephrasing your inquiry or contact Boss Gudo A.R.C. Aqua Farm directly for further assistance.",
+      "Sorry, I don't have enough information to answer that question. You may contact the BossGudo team for further assistance.",
     highlight: {
-      text: "Boss Gudo A.R.C. Aqua Farm",
+      text: "BossGudo team",
       href: "https://www.facebook.com/profile.php?id=61575088857931",
     },
+  });
+});
+
+test("tells the customer when a question is not about the farm", async () => {
+  const { handler } = createHandler([]);
+  const response = await handler({ body: { message: "What is the capital of Japan?" } });
+
+  assert.deepEqual(response, {
+    success: true,
+    matched: false,
+    reason: "unrelated",
+    answer:
+      "I'm sorry, but I can only assist with inquiries related to BossGudo A.R.C. Aqua Farm, including our products, services, bookings, and farm information.",
   });
 });
 
