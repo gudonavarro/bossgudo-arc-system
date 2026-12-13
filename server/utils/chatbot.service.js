@@ -5,8 +5,10 @@ const MINIMUM_MATCH_SCORE = 25;
  * Share of the question's meaningful words that an FAQ's keywords or question
  * must cover. Without it, one shared word was enough: "What is the difference
  * of crayfish and shark?" got the ARC answer just because it says "crayfish".
+ * At 0.6, a question with two meaningful words needs both covered, so "What
+ * do crayfish eat?" or "Is it raining at the farm?" get the default reply.
  */
-const MINIMUM_WORD_COVERAGE = 0.5;
+const MINIMUM_WORD_COVERAGE = 0.6;
 /**
  * In the fallback reply, the farm name links to the farm's Facebook page
  * (the same page as FARM.facebook in app/utils/site.ts). The chat window
@@ -24,11 +26,17 @@ const FALLBACK_CONTACT = Object.freeze({
  */
 const GENERIC_WORDS = new Set([
   "a",
+  "akin",
+  "ako",
+  "am",
   "an",
   "and",
   "ang",
+  "any",
   "are",
+  "ask",
   "at",
+  "ate",
   "ba",
   "be",
   "by",
@@ -41,7 +49,10 @@ const GENERIC_WORDS = new Set([
   "does",
   "for",
   "from",
+  "get",
   "good",
+  "has",
+  "have",
   "hello",
   "hey",
   "hi",
@@ -53,37 +64,71 @@ const GENERIC_WORDS = new Set([
   "is",
   "it",
   "just",
+  "ka",
+  "kayo",
+  "know",
+  "ko",
+  "kuya",
+  "lang",
+  "like",
+  "ma",
+  "maam",
+  "magkano",
+  "mam",
   "me",
+  "meron",
+  "mo",
   "much",
   "my",
+  "naman",
+  "near",
+  "need",
+  "ng",
+  "nga",
+  "ninyo",
+  "niyo",
   "of",
+  "ok",
+  "okay",
   "on",
   "or",
   "our",
+  "pa",
   "please",
   "pls",
   "po",
   "price",
   "prices",
+  "sa",
+  "sir",
+  "so",
+  "some",
+  "still",
   "tell",
   "thank",
   "thanks",
   "that",
   "the",
+  "there",
   "this",
   "to",
   "us",
+  "want",
+  "was",
   "we",
+  "were",
   "what",
   "when",
   "where",
   "which",
   "who",
   "why",
+  "will",
   "with",
   "would",
   "you",
   "your",
+  "yung",
 ]);
 
 export function normalizeChatMessage(value) {
@@ -244,17 +289,47 @@ function scoreFaqMatch(message, faq) {
   return getWordCoverage(messageWords, faq) >= MINIMUM_WORD_COVERAGE ? score : 0;
 }
 
+/**
+ * Breaks a tie between FAQs with the same score: the one whose question shares
+ * more words with the message wins, question words included. "What is
+ * crayfish?" then gets "What is ARC…?" rather than "How much crayfish?", and
+ * "How much is the down payment?" gets "How much is the required down
+ * payment?" rather than "Do you require a down payment?".
+ */
+function countSharedQuestionWords(messageWords, question) {
+  if (typeof question !== "string") return 0;
+  const questionWords = new Set(normalizeChatMessage(question).split(" "));
+  let shared = 0;
+  for (const word of questionWords) {
+    if (word && messageWords.has(word)) shared += 1;
+  }
+  return shared;
+}
+
 export function findBestFaqMatch(message, faqs) {
   if (typeof message !== "string" || !Array.isArray(faqs)) {
     return null;
   }
 
+  const allWords = new Set(normalizeChatMessage(message).split(" "));
+  const meaningfulWords = getMeaningfulWords(message);
   return faqs
     .map((faq) => ({ faq, score: scoreFaqMatch(message, faq) }))
     .filter(({ score }) => score >= MINIMUM_MATCH_SCORE)
+    .map((match) => ({
+      ...match,
+      coverage: getWordCoverage(meaningfulWords, match.faq),
+      sharedWords: countSharedQuestionWords(allWords, match.faq.question),
+    }))
     .sort((left, right) => {
       const scoreOrder = right.score - left.score;
       if (scoreOrder !== 0) return scoreOrder;
+      // "Is the down payment refundable?" goes to the FAQ that also has
+      // "refundable" as a keyword.
+      const coverageOrder = right.coverage - left.coverage;
+      if (coverageOrder !== 0) return coverageOrder;
+      const sharedOrder = right.sharedWords - left.sharedWords;
+      if (sharedOrder !== 0) return sharedOrder;
       const questionOrder = compareStrings(
         normalizeChatMessage(left.faq.question),
         normalizeChatMessage(right.faq.question),

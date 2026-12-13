@@ -131,6 +131,63 @@ test("gives the default reply when most of the question is not covered by an FAQ
   assert.equal(findBestFaqMatch("Hello, how much is the crayfish po?", faqs), pricingFaq);
 });
 
+test("one shared word out of two is not enough for an answer", () => {
+  const afterSalesFaq = {
+    _id: "faq-after-sales",
+    question: "Do you offer after-sales support?",
+    keywords: ["after sales", "support", "help after setup", "maintenance"],
+    answer: "After-sales answer.",
+    active: true,
+  };
+  const visitFaq = {
+    _id: "faq-visit",
+    question: "How do I book a farm visitation?",
+    keywords: ["farm visit", "visit", "book visit", "see the farm"],
+    answer: "Visit answer.",
+    active: true,
+  };
+  const faqs = [pricingFaq, afterSalesFaq, visitFaq];
+  for (const message of [
+    "Can you help me with my homework?",
+    "Is it raining at the farm?",
+    "What do crayfish eat?",
+    "Do you sell tilapia?",
+  ]) {
+    assert.equal(findBestFaqMatch(message, faqs), null, message);
+  }
+  assert.equal(findBestFaqMatch("I want to know the price of crayfish po", faqs), pricingFaq);
+  assert.equal(findBestFaqMatch("Can I visit the farm?", faqs), visitFaq);
+});
+
+test("a tie goes to the FAQ that covers more of the question, then shares more words", () => {
+  const arcFaq = {
+    _id: "faq-arc",
+    question: "What is ARC (Australian Red Claw crayfish)?",
+    keywords: ["arc", "red claw", "crayfish species"],
+    answer: "ARC answer.",
+    active: true,
+  };
+  const requireFaq = {
+    _id: "faq-require",
+    question: "Do you require a down payment?",
+    keywords: ["down payment", "deposit", "refundable"],
+    answer: "Require answer.",
+    active: true,
+  };
+  const amountFaq = {
+    _id: "faq-amount",
+    question: "How much is the required down payment?",
+    keywords: ["down payment amount", "how much down payment", "balance"],
+    answer: "Amount answer.",
+    active: true,
+  };
+  const faqs = [pricingFaq, arcFaq, requireFaq, amountFaq];
+  assert.equal(findBestFaqMatch("What is crayfish?", faqs), arcFaq);
+  assert.equal(findBestFaqMatch("How much crayfish?", faqs), pricingFaq);
+  assert.equal(findBestFaqMatch("How much is the down payment?", faqs), amountFaq);
+  assert.equal(findBestFaqMatch("Is the down payment refundable?", faqs), requireFaq);
+});
+
 test("uses partial meaningful words only alongside enough matching evidence", () => {
   const faq = {
     _id: "faq-partial",
