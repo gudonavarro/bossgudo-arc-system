@@ -1,6 +1,21 @@
 <script setup lang="ts">
 import { FARM, MAPS_URL, PHOTO_CREDITS } from "~/utils/site";
 
+const route = useRoute();
+const legalReturnPath = computed(() => {
+  const from = route.query.from;
+  return typeof from === "string" && from.startsWith("/") && !from.startsWith("//")
+    ? from
+    : route.fullPath;
+});
+const privacyPolicyTarget = computed(() => ({
+  path: "/privacy-policy",
+  query: { from: legalReturnPath.value },
+}));
+const termsOfUseTarget = computed(() => ({
+  path: "/terms-of-use",
+  query: { from: legalReturnPath.value },
+}));
 const year = new Date().getFullYear();
 </script>
 
@@ -74,6 +89,10 @@ const year = new Date().getFullYear();
     <div class="border-t border-neutral-content/10">
       <div class="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-xs text-neutral-content/75 sm:px-6 lg:px-8">
         <p>&copy; <span id="footerYear">{{ year }}</span> BOSSGUDO A.R.C. AQUA FARM. All rights reserved.</p>
+        <nav class="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="Legal">
+          <NuxtLink :to="privacyPolicyTarget" class="link link-hover">Privacy Policy</NuxtLink>
+          <NuxtLink :to="termsOfUseTarget" class="link link-hover">Terms of Use</NuxtLink>
+        </nav>
         <p>
           Photos from Wikimedia Commons:
           <template v-for="(photo, index) in PHOTO_CREDITS" :key="photo.file">

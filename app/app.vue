@@ -18,6 +18,7 @@ const legacyPages = new Set([
   "admin",
 ]);
 const authPages = new Set(["login", "register"]);
+const legalPages = new Set(["privacy-policy", "terms-of-use"]);
 const standalonePages = new Set([
   "login",
   "admin-login",
@@ -32,7 +33,8 @@ const headerVisible = computed(
     !isAdminPage.value &&
     (currentPage.value === "home" ||
       legacyPageVisible.value ||
-      authPages.has(currentPage.value)),
+      authPages.has(currentPage.value) ||
+      legalPages.has(currentPage.value)),
 );
 const footerVisible = computed(
   () => !standalonePages.has(currentPage.value) && !isAdminPage.value,

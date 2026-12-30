@@ -12,8 +12,14 @@ definePageMeta({ middleware: ["guest"] });
 useHead({ title: "Create an Account | BOSSGUDO A.R.C. AQUA FARM" });
 
 const route = useRoute();
+const legalPageTarget = (path: string) => ({
+  path,
+  query: { from: route.fullPath },
+});
 const form = reactive({ firstName: "", lastName: "", email: "", phoneNumber: "", password: "", confirmPassword: "" });
 const feedback = ref("");
+const legalAccepted = ref(false);
+const legalAcceptanceError = ref(false);
 const fieldErrors = reactive<RegistrationFieldErrors>({});
 const pending = ref(false);
 const { showToast } = useToast();
@@ -32,6 +38,14 @@ const loginTarget = computed(() => {
 
 async function submit() {
   if (pending.value) return;
+
+  if (!legalAccepted.value) {
+    legalAcceptanceError.value = true;
+    feedback.value = "Please read and agree to the Privacy Policy and Terms of Use.";
+    showToast(feedback.value);
+    return;
+  }
+  legalAcceptanceError.value = false;
 
   for (const field of Object.keys(fieldErrors) as RegistrationField[]) {
     delete fieldErrors[field];
@@ -137,6 +151,30 @@ function clearFieldError(field: RegistrationField) {
         <label for="confirmPassword" class="mb-1.5 block text-base font-medium">Confirm password</label>
         <PasswordInput id="confirmPassword" v-model="form.confirmPassword" toggle-label="confirm password" autocomplete="new-password" required :disabled="pending" :invalid="Boolean(fieldErrors.confirmPassword)" :aria-describedby="fieldErrors.confirmPassword ? 'confirmPassword-error' : undefined" @input="clearFieldError('confirmPassword')" />
         <p v-if="fieldErrors.confirmPassword" id="confirmPassword-error" class="mt-1 text-xs text-error">{{ fieldErrors.confirmPassword }}</p>
+      </div>
+
+      <div>
+        <label class="flex items-start gap-2 text-sm leading-relaxed">
+          <input
+            v-model="legalAccepted"
+            class="checkbox checkbox-primary checkbox-sm mt-0.5"
+            type="checkbox"
+            required
+            :disabled="pending"
+            :aria-invalid="legalAcceptanceError"
+            :aria-describedby="legalAcceptanceError ? 'legal-acceptance-error' : undefined"
+            @change="legalAcceptanceError = false; feedback = ''"
+          >
+          <span>
+            I have read and agree to the
+            <NuxtLink :to="legalPageTarget('/privacy-policy')" class="link link-primary font-medium">Privacy Policy</NuxtLink>
+            and
+            <NuxtLink :to="legalPageTarget('/terms-of-use')" class="link link-primary font-medium">Terms of Use</NuxtLink>.
+          </span>
+        </label>
+        <p v-if="legalAcceptanceError" id="legal-acceptance-error" class="mt-1 text-xs text-error">
+          Please read and agree to the Privacy Policy and Terms of Use.
+        </p>
       </div>
 
       <output v-if="feedback" class="alert alert-error alert-soft text-sm" aria-live="polite">

@@ -235,6 +235,23 @@
   .panel {
     @apply mt-5 rounded-box border border-base-300 bg-base-100 p-5 sm:p-7;
   }
+  .legal-document {
+    @apply max-w-4xl text-base leading-7 text-base-content/85;
+  }
+  .legal-section + .legal-section {
+    @apply mt-8 border-t border-base-300 pt-6;
+  }
+  .legal-section h2 {
+    @apply mb-3 text-lg leading-snug font-semibold text-base-content sm:text-xl;
+  }
+  .legal-section p + p,
+  .legal-section p + ul,
+  .legal-section ul + p {
+    @apply mt-3;
+  }
+  .legal-section ul {
+    @apply mt-3 list-disc space-y-2 pl-6 marker:text-primary;
+  }
   .tile {
     @apply rounded-box border border-base-300 bg-base-100 p-5;
   }
